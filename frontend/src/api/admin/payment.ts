@@ -66,6 +66,10 @@ export type PaymentDashboardParams =
   | { days?: never; start_date: string; end_date: string }
 
 export const adminPaymentAPI = {
+  issueRechargeBonus(data: { all_users: boolean; user_ids: number[]; percent: number; uses: number; expires_at: string }, key: string) {
+    return apiClient.post<{ recipients: number }>('/admin/payment/recharge-bonuses', data, { headers: { 'Idempotency-Key': key } })
+  },
+
   // ==================== Config ====================
 
   /** Get payment configuration (admin view) */

@@ -81,6 +81,48 @@ func (_c *PaymentOrderCreate) SetNillableFeeRate(v *float64) *PaymentOrderCreate
 	return _c
 }
 
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (_c *PaymentOrderCreate) SetRechargeBonusGrantID(v int64) *PaymentOrderCreate {
+	_c.mutation.SetRechargeBonusGrantID(v)
+	return _c
+}
+
+// SetNillableRechargeBonusGrantID sets the "recharge_bonus_grant_id" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableRechargeBonusGrantID(v *int64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetRechargeBonusGrantID(*v)
+	}
+	return _c
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (_c *PaymentOrderCreate) SetRechargeBonusPercent(v int) *PaymentOrderCreate {
+	_c.mutation.SetRechargeBonusPercent(v)
+	return _c
+}
+
+// SetNillableRechargeBonusPercent sets the "recharge_bonus_percent" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableRechargeBonusPercent(v *int) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetRechargeBonusPercent(*v)
+	}
+	return _c
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (_c *PaymentOrderCreate) SetRechargeBonusAmount(v float64) *PaymentOrderCreate {
+	_c.mutation.SetRechargeBonusAmount(v)
+	return _c
+}
+
+// SetNillableRechargeBonusAmount sets the "recharge_bonus_amount" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableRechargeBonusAmount(v *float64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetRechargeBonusAmount(*v)
+	}
+	return _c
+}
+
 // SetRechargeCode sets the "recharge_code" field.
 func (_c *PaymentOrderCreate) SetRechargeCode(v string) *PaymentOrderCreate {
 	_c.mutation.SetRechargeCode(v)
@@ -523,6 +565,14 @@ func (_c *PaymentOrderCreate) defaults() {
 		v := paymentorder.DefaultFeeRate
 		_c.mutation.SetFeeRate(v)
 	}
+	if _, ok := _c.mutation.RechargeBonusPercent(); !ok {
+		v := paymentorder.DefaultRechargeBonusPercent
+		_c.mutation.SetRechargeBonusPercent(v)
+	}
+	if _, ok := _c.mutation.RechargeBonusAmount(); !ok {
+		v := paymentorder.DefaultRechargeBonusAmount
+		_c.mutation.SetRechargeBonusAmount(v)
+	}
 	if _, ok := _c.mutation.OutTradeNo(); !ok {
 		v := paymentorder.DefaultOutTradeNo
 		_c.mutation.SetOutTradeNo(v)
@@ -582,6 +632,12 @@ func (_c *PaymentOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.FeeRate(); !ok {
 		return &ValidationError{Name: "fee_rate", err: errors.New(`ent: missing required field "PaymentOrder.fee_rate"`)}
+	}
+	if _, ok := _c.mutation.RechargeBonusPercent(); !ok {
+		return &ValidationError{Name: "recharge_bonus_percent", err: errors.New(`ent: missing required field "PaymentOrder.recharge_bonus_percent"`)}
+	}
+	if _, ok := _c.mutation.RechargeBonusAmount(); !ok {
+		return &ValidationError{Name: "recharge_bonus_amount", err: errors.New(`ent: missing required field "PaymentOrder.recharge_bonus_amount"`)}
 	}
 	if _, ok := _c.mutation.RechargeCode(); !ok {
 		return &ValidationError{Name: "recharge_code", err: errors.New(`ent: missing required field "PaymentOrder.recharge_code"`)}
@@ -730,6 +786,18 @@ func (_c *PaymentOrderCreate) createSpec() (*PaymentOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.FeeRate(); ok {
 		_spec.SetField(paymentorder.FieldFeeRate, field.TypeFloat64, value)
 		_node.FeeRate = value
+	}
+	if value, ok := _c.mutation.RechargeBonusGrantID(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64, value)
+		_node.RechargeBonusGrantID = &value
+	}
+	if value, ok := _c.mutation.RechargeBonusPercent(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusPercent, field.TypeInt, value)
+		_node.RechargeBonusPercent = value
+	}
+	if value, ok := _c.mutation.RechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusAmount, field.TypeFloat64, value)
+		_node.RechargeBonusAmount = value
 	}
 	if value, ok := _c.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)
@@ -1037,6 +1105,66 @@ func (u *PaymentOrderUpsert) UpdateFeeRate() *PaymentOrderUpsert {
 // AddFeeRate adds v to the "fee_rate" field.
 func (u *PaymentOrderUpsert) AddFeeRate(v float64) *PaymentOrderUpsert {
 	u.Add(paymentorder.FieldFeeRate, v)
+	return u
+}
+
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsert) SetRechargeBonusGrantID(v int64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldRechargeBonusGrantID, v)
+	return u
+}
+
+// UpdateRechargeBonusGrantID sets the "recharge_bonus_grant_id" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateRechargeBonusGrantID() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldRechargeBonusGrantID)
+	return u
+}
+
+// AddRechargeBonusGrantID adds v to the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsert) AddRechargeBonusGrantID(v int64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldRechargeBonusGrantID, v)
+	return u
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsert) ClearRechargeBonusGrantID() *PaymentOrderUpsert {
+	u.SetNull(paymentorder.FieldRechargeBonusGrantID)
+	return u
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsert) SetRechargeBonusPercent(v int) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldRechargeBonusPercent, v)
+	return u
+}
+
+// UpdateRechargeBonusPercent sets the "recharge_bonus_percent" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateRechargeBonusPercent() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldRechargeBonusPercent)
+	return u
+}
+
+// AddRechargeBonusPercent adds v to the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsert) AddRechargeBonusPercent(v int) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldRechargeBonusPercent, v)
+	return u
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsert) SetRechargeBonusAmount(v float64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldRechargeBonusAmount, v)
+	return u
+}
+
+// UpdateRechargeBonusAmount sets the "recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateRechargeBonusAmount() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldRechargeBonusAmount)
+	return u
+}
+
+// AddRechargeBonusAmount adds v to the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsert) AddRechargeBonusAmount(v float64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldRechargeBonusAmount, v)
 	return u
 }
 
@@ -1736,6 +1864,76 @@ func (u *PaymentOrderUpsertOne) AddFeeRate(v float64) *PaymentOrderUpsertOne {
 func (u *PaymentOrderUpsertOne) UpdateFeeRate() *PaymentOrderUpsertOne {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateFeeRate()
+	})
+}
+
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertOne) SetRechargeBonusGrantID(v int64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusGrantID(v)
+	})
+}
+
+// AddRechargeBonusGrantID adds v to the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertOne) AddRechargeBonusGrantID(v int64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusGrantID(v)
+	})
+}
+
+// UpdateRechargeBonusGrantID sets the "recharge_bonus_grant_id" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateRechargeBonusGrantID() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusGrantID()
+	})
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertOne) ClearRechargeBonusGrantID() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearRechargeBonusGrantID()
+	})
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsertOne) SetRechargeBonusPercent(v int) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusPercent(v)
+	})
+}
+
+// AddRechargeBonusPercent adds v to the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsertOne) AddRechargeBonusPercent(v int) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusPercent(v)
+	})
+}
+
+// UpdateRechargeBonusPercent sets the "recharge_bonus_percent" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateRechargeBonusPercent() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusPercent()
+	})
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertOne) SetRechargeBonusAmount(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusAmount(v)
+	})
+}
+
+// AddRechargeBonusAmount adds v to the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertOne) AddRechargeBonusAmount(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusAmount(v)
+	})
+}
+
+// UpdateRechargeBonusAmount sets the "recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateRechargeBonusAmount() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusAmount()
 	})
 }
 
@@ -2689,6 +2887,76 @@ func (u *PaymentOrderUpsertBulk) AddFeeRate(v float64) *PaymentOrderUpsertBulk {
 func (u *PaymentOrderUpsertBulk) UpdateFeeRate() *PaymentOrderUpsertBulk {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateFeeRate()
+	})
+}
+
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertBulk) SetRechargeBonusGrantID(v int64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusGrantID(v)
+	})
+}
+
+// AddRechargeBonusGrantID adds v to the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertBulk) AddRechargeBonusGrantID(v int64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusGrantID(v)
+	})
+}
+
+// UpdateRechargeBonusGrantID sets the "recharge_bonus_grant_id" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateRechargeBonusGrantID() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusGrantID()
+	})
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (u *PaymentOrderUpsertBulk) ClearRechargeBonusGrantID() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearRechargeBonusGrantID()
+	})
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsertBulk) SetRechargeBonusPercent(v int) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusPercent(v)
+	})
+}
+
+// AddRechargeBonusPercent adds v to the "recharge_bonus_percent" field.
+func (u *PaymentOrderUpsertBulk) AddRechargeBonusPercent(v int) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusPercent(v)
+	})
+}
+
+// UpdateRechargeBonusPercent sets the "recharge_bonus_percent" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateRechargeBonusPercent() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusPercent()
+	})
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertBulk) SetRechargeBonusAmount(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetRechargeBonusAmount(v)
+	})
+}
+
+// AddRechargeBonusAmount adds v to the "recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertBulk) AddRechargeBonusAmount(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddRechargeBonusAmount(v)
+	})
+}
+
+// UpdateRechargeBonusAmount sets the "recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateRechargeBonusAmount() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateRechargeBonusAmount()
 	})
 }
 

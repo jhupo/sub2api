@@ -40,6 +40,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/promocode"
 	"github.com/Wei-Shaw/sub2api/ent/promocodeusage"
 	"github.com/Wei-Shaw/sub2api/ent/proxy"
+	"github.com/Wei-Shaw/sub2api/ent/rechargebonusgrant"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
 	"github.com/Wei-Shaw/sub2api/ent/securitysecret"
 	"github.com/Wei-Shaw/sub2api/ent/setting"
@@ -93,6 +94,7 @@ const (
 	TypePromoCode                     = "PromoCode"
 	TypePromoCodeUsage                = "PromoCodeUsage"
 	TypeProxy                         = "Proxy"
+	TypeRechargeBonusGrant            = "RechargeBonusGrant"
 	TypeRedeemCode                    = "RedeemCode"
 	TypeSecuritySecret                = "SecuritySecret"
 	TypeSetting                       = "Setting"
@@ -15782,8 +15784,8 @@ func (m *BillingReservationMutation) ResetAsyncTaskID() {
 }
 
 // SetAsyncMetadata sets the "async_metadata" field.
-func (m *BillingReservationMutation) SetAsyncMetadata(jm json.RawMessage) {
-	m.async_metadata = &jm
+func (m *BillingReservationMutation) SetAsyncMetadata(j json.RawMessage) {
+	m.async_metadata = &j
 	m.appendasync_metadata = nil
 }
 
@@ -15813,9 +15815,9 @@ func (m *BillingReservationMutation) OldAsyncMetadata(ctx context.Context) (v js
 	return oldValue.AsyncMetadata, nil
 }
 
-// AppendAsyncMetadata adds jm to the "async_metadata" field.
-func (m *BillingReservationMutation) AppendAsyncMetadata(jm json.RawMessage) {
-	m.appendasync_metadata = append(m.appendasync_metadata, jm...)
+// AppendAsyncMetadata adds j to the "async_metadata" field.
+func (m *BillingReservationMutation) AppendAsyncMetadata(j json.RawMessage) {
+	m.appendasync_metadata = append(m.appendasync_metadata, j...)
 }
 
 // AppendedAsyncMetadata returns the list of values that were appended to the "async_metadata" field in this mutation.
@@ -26309,8 +26311,8 @@ func (m *GroupMutation) ResetLongContextPricingEnabled() {
 }
 
 // SetModelPricing sets the "model_pricing" field.
-func (m *GroupMutation) SetModelPricing(jm json.RawMessage) {
-	m.model_pricing = &jm
+func (m *GroupMutation) SetModelPricing(j json.RawMessage) {
+	m.model_pricing = &j
 	m.appendmodel_pricing = nil
 }
 
@@ -26340,9 +26342,9 @@ func (m *GroupMutation) OldModelPricing(ctx context.Context) (v json.RawMessage,
 	return oldValue.ModelPricing, nil
 }
 
-// AppendModelPricing adds jm to the "model_pricing" field.
-func (m *GroupMutation) AppendModelPricing(jm json.RawMessage) {
-	m.appendmodel_pricing = append(m.appendmodel_pricing, jm...)
+// AppendModelPricing adds j to the "model_pricing" field.
+func (m *GroupMutation) AppendModelPricing(j json.RawMessage) {
+	m.appendmodel_pricing = append(m.appendmodel_pricing, j...)
 }
 
 // AppendedModelPricing returns the list of values that were appended to the "model_pricing" field in this mutation.
@@ -31776,6 +31778,12 @@ type PaymentOrderMutation struct {
 	addpay_amount                *float64
 	fee_rate                     *float64
 	addfee_rate                  *float64
+	recharge_bonus_grant_id      *int64
+	addrecharge_bonus_grant_id   *int64
+	recharge_bonus_percent       *int
+	addrecharge_bonus_percent    *int
+	recharge_bonus_amount        *float64
+	addrecharge_bonus_amount     *float64
 	recharge_code                *string
 	out_trade_no                 *string
 	payment_type                 *string
@@ -32242,6 +32250,188 @@ func (m *PaymentOrderMutation) AddedFeeRate() (r float64, exists bool) {
 func (m *PaymentOrderMutation) ResetFeeRate() {
 	m.fee_rate = nil
 	m.addfee_rate = nil
+}
+
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (m *PaymentOrderMutation) SetRechargeBonusGrantID(i int64) {
+	m.recharge_bonus_grant_id = &i
+	m.addrecharge_bonus_grant_id = nil
+}
+
+// RechargeBonusGrantID returns the value of the "recharge_bonus_grant_id" field in the mutation.
+func (m *PaymentOrderMutation) RechargeBonusGrantID() (r int64, exists bool) {
+	v := m.recharge_bonus_grant_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRechargeBonusGrantID returns the old "recharge_bonus_grant_id" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldRechargeBonusGrantID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRechargeBonusGrantID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRechargeBonusGrantID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRechargeBonusGrantID: %w", err)
+	}
+	return oldValue.RechargeBonusGrantID, nil
+}
+
+// AddRechargeBonusGrantID adds i to the "recharge_bonus_grant_id" field.
+func (m *PaymentOrderMutation) AddRechargeBonusGrantID(i int64) {
+	if m.addrecharge_bonus_grant_id != nil {
+		*m.addrecharge_bonus_grant_id += i
+	} else {
+		m.addrecharge_bonus_grant_id = &i
+	}
+}
+
+// AddedRechargeBonusGrantID returns the value that was added to the "recharge_bonus_grant_id" field in this mutation.
+func (m *PaymentOrderMutation) AddedRechargeBonusGrantID() (r int64, exists bool) {
+	v := m.addrecharge_bonus_grant_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (m *PaymentOrderMutation) ClearRechargeBonusGrantID() {
+	m.recharge_bonus_grant_id = nil
+	m.addrecharge_bonus_grant_id = nil
+	m.clearedFields[paymentorder.FieldRechargeBonusGrantID] = struct{}{}
+}
+
+// RechargeBonusGrantIDCleared returns if the "recharge_bonus_grant_id" field was cleared in this mutation.
+func (m *PaymentOrderMutation) RechargeBonusGrantIDCleared() bool {
+	_, ok := m.clearedFields[paymentorder.FieldRechargeBonusGrantID]
+	return ok
+}
+
+// ResetRechargeBonusGrantID resets all changes to the "recharge_bonus_grant_id" field.
+func (m *PaymentOrderMutation) ResetRechargeBonusGrantID() {
+	m.recharge_bonus_grant_id = nil
+	m.addrecharge_bonus_grant_id = nil
+	delete(m.clearedFields, paymentorder.FieldRechargeBonusGrantID)
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (m *PaymentOrderMutation) SetRechargeBonusPercent(i int) {
+	m.recharge_bonus_percent = &i
+	m.addrecharge_bonus_percent = nil
+}
+
+// RechargeBonusPercent returns the value of the "recharge_bonus_percent" field in the mutation.
+func (m *PaymentOrderMutation) RechargeBonusPercent() (r int, exists bool) {
+	v := m.recharge_bonus_percent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRechargeBonusPercent returns the old "recharge_bonus_percent" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldRechargeBonusPercent(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRechargeBonusPercent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRechargeBonusPercent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRechargeBonusPercent: %w", err)
+	}
+	return oldValue.RechargeBonusPercent, nil
+}
+
+// AddRechargeBonusPercent adds i to the "recharge_bonus_percent" field.
+func (m *PaymentOrderMutation) AddRechargeBonusPercent(i int) {
+	if m.addrecharge_bonus_percent != nil {
+		*m.addrecharge_bonus_percent += i
+	} else {
+		m.addrecharge_bonus_percent = &i
+	}
+}
+
+// AddedRechargeBonusPercent returns the value that was added to the "recharge_bonus_percent" field in this mutation.
+func (m *PaymentOrderMutation) AddedRechargeBonusPercent() (r int, exists bool) {
+	v := m.addrecharge_bonus_percent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRechargeBonusPercent resets all changes to the "recharge_bonus_percent" field.
+func (m *PaymentOrderMutation) ResetRechargeBonusPercent() {
+	m.recharge_bonus_percent = nil
+	m.addrecharge_bonus_percent = nil
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) SetRechargeBonusAmount(f float64) {
+	m.recharge_bonus_amount = &f
+	m.addrecharge_bonus_amount = nil
+}
+
+// RechargeBonusAmount returns the value of the "recharge_bonus_amount" field in the mutation.
+func (m *PaymentOrderMutation) RechargeBonusAmount() (r float64, exists bool) {
+	v := m.recharge_bonus_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRechargeBonusAmount returns the old "recharge_bonus_amount" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldRechargeBonusAmount(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRechargeBonusAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRechargeBonusAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRechargeBonusAmount: %w", err)
+	}
+	return oldValue.RechargeBonusAmount, nil
+}
+
+// AddRechargeBonusAmount adds f to the "recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) AddRechargeBonusAmount(f float64) {
+	if m.addrecharge_bonus_amount != nil {
+		*m.addrecharge_bonus_amount += f
+	} else {
+		m.addrecharge_bonus_amount = &f
+	}
+}
+
+// AddedRechargeBonusAmount returns the value that was added to the "recharge_bonus_amount" field in this mutation.
+func (m *PaymentOrderMutation) AddedRechargeBonusAmount() (r float64, exists bool) {
+	v := m.addrecharge_bonus_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRechargeBonusAmount resets all changes to the "recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) ResetRechargeBonusAmount() {
+	m.recharge_bonus_amount = nil
+	m.addrecharge_bonus_amount = nil
 }
 
 // SetRechargeCode sets the "recharge_code" field.
@@ -33836,7 +34026,7 @@ func (m *PaymentOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentOrderMutation) Fields() []string {
-	fields := make([]string, 0, 40)
+	fields := make([]string, 0, 43)
 	if m.user != nil {
 		fields = append(fields, paymentorder.FieldUserID)
 	}
@@ -33857,6 +34047,15 @@ func (m *PaymentOrderMutation) Fields() []string {
 	}
 	if m.fee_rate != nil {
 		fields = append(fields, paymentorder.FieldFeeRate)
+	}
+	if m.recharge_bonus_grant_id != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusGrantID)
+	}
+	if m.recharge_bonus_percent != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusPercent)
+	}
+	if m.recharge_bonus_amount != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusAmount)
 	}
 	if m.recharge_code != nil {
 		fields = append(fields, paymentorder.FieldRechargeCode)
@@ -33979,6 +34178,12 @@ func (m *PaymentOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.PayAmount()
 	case paymentorder.FieldFeeRate:
 		return m.FeeRate()
+	case paymentorder.FieldRechargeBonusGrantID:
+		return m.RechargeBonusGrantID()
+	case paymentorder.FieldRechargeBonusPercent:
+		return m.RechargeBonusPercent()
+	case paymentorder.FieldRechargeBonusAmount:
+		return m.RechargeBonusAmount()
 	case paymentorder.FieldRechargeCode:
 		return m.RechargeCode()
 	case paymentorder.FieldOutTradeNo:
@@ -34068,6 +34273,12 @@ func (m *PaymentOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldPayAmount(ctx)
 	case paymentorder.FieldFeeRate:
 		return m.OldFeeRate(ctx)
+	case paymentorder.FieldRechargeBonusGrantID:
+		return m.OldRechargeBonusGrantID(ctx)
+	case paymentorder.FieldRechargeBonusPercent:
+		return m.OldRechargeBonusPercent(ctx)
+	case paymentorder.FieldRechargeBonusAmount:
+		return m.OldRechargeBonusAmount(ctx)
 	case paymentorder.FieldRechargeCode:
 		return m.OldRechargeCode(ctx)
 	case paymentorder.FieldOutTradeNo:
@@ -34191,6 +34402,27 @@ func (m *PaymentOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFeeRate(v)
+		return nil
+	case paymentorder.FieldRechargeBonusGrantID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRechargeBonusGrantID(v)
+		return nil
+	case paymentorder.FieldRechargeBonusPercent:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRechargeBonusPercent(v)
+		return nil
+	case paymentorder.FieldRechargeBonusAmount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRechargeBonusAmount(v)
 		return nil
 	case paymentorder.FieldRechargeCode:
 		v, ok := value.(string)
@@ -34440,6 +34672,15 @@ func (m *PaymentOrderMutation) AddedFields() []string {
 	if m.addfee_rate != nil {
 		fields = append(fields, paymentorder.FieldFeeRate)
 	}
+	if m.addrecharge_bonus_grant_id != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusGrantID)
+	}
+	if m.addrecharge_bonus_percent != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusPercent)
+	}
+	if m.addrecharge_bonus_amount != nil {
+		fields = append(fields, paymentorder.FieldRechargeBonusAmount)
+	}
 	if m.addplan_id != nil {
 		fields = append(fields, paymentorder.FieldPlanID)
 	}
@@ -34466,6 +34707,12 @@ func (m *PaymentOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPayAmount()
 	case paymentorder.FieldFeeRate:
 		return m.AddedFeeRate()
+	case paymentorder.FieldRechargeBonusGrantID:
+		return m.AddedRechargeBonusGrantID()
+	case paymentorder.FieldRechargeBonusPercent:
+		return m.AddedRechargeBonusPercent()
+	case paymentorder.FieldRechargeBonusAmount:
+		return m.AddedRechargeBonusAmount()
 	case paymentorder.FieldPlanID:
 		return m.AddedPlanID()
 	case paymentorder.FieldPlanVersionID:
@@ -34503,6 +34750,27 @@ func (m *PaymentOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFeeRate(v)
+		return nil
+	case paymentorder.FieldRechargeBonusGrantID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRechargeBonusGrantID(v)
+		return nil
+	case paymentorder.FieldRechargeBonusPercent:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRechargeBonusPercent(v)
+		return nil
+	case paymentorder.FieldRechargeBonusAmount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRechargeBonusAmount(v)
 		return nil
 	case paymentorder.FieldPlanID:
 		v, ok := value.(int64)
@@ -34542,6 +34810,9 @@ func (m *PaymentOrderMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(paymentorder.FieldUserNotes) {
 		fields = append(fields, paymentorder.FieldUserNotes)
+	}
+	if m.FieldCleared(paymentorder.FieldRechargeBonusGrantID) {
+		fields = append(fields, paymentorder.FieldRechargeBonusGrantID)
 	}
 	if m.FieldCleared(paymentorder.FieldPayURL) {
 		fields = append(fields, paymentorder.FieldPayURL)
@@ -34619,6 +34890,9 @@ func (m *PaymentOrderMutation) ClearField(name string) error {
 	switch name {
 	case paymentorder.FieldUserNotes:
 		m.ClearUserNotes()
+		return nil
+	case paymentorder.FieldRechargeBonusGrantID:
+		m.ClearRechargeBonusGrantID()
 		return nil
 	case paymentorder.FieldPayURL:
 		m.ClearPayURL()
@@ -34708,6 +34982,15 @@ func (m *PaymentOrderMutation) ResetField(name string) error {
 		return nil
 	case paymentorder.FieldFeeRate:
 		m.ResetFeeRate()
+		return nil
+	case paymentorder.FieldRechargeBonusGrantID:
+		m.ResetRechargeBonusGrantID()
+		return nil
+	case paymentorder.FieldRechargeBonusPercent:
+		m.ResetRechargeBonusPercent()
+		return nil
+	case paymentorder.FieldRechargeBonusAmount:
+		m.ResetRechargeBonusAmount()
 		return nil
 	case paymentorder.FieldRechargeCode:
 		m.ResetRechargeCode()
@@ -40514,6 +40797,737 @@ func (m *ProxyMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Proxy edge %s", name)
+}
+
+// RechargeBonusGrantMutation represents an operation that mutates the RechargeBonusGrant nodes in the graph.
+type RechargeBonusGrantMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	user_id           *int64
+	adduser_id        *int64
+	percent           *int
+	addpercent        *int
+	total_uses        *int
+	addtotal_uses     *int
+	remaining_uses    *int
+	addremaining_uses *int
+	expires_at        *time.Time
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*RechargeBonusGrant, error)
+	predicates        []predicate.RechargeBonusGrant
+}
+
+var _ ent.Mutation = (*RechargeBonusGrantMutation)(nil)
+
+// rechargebonusgrantOption allows management of the mutation configuration using functional options.
+type rechargebonusgrantOption func(*RechargeBonusGrantMutation)
+
+// newRechargeBonusGrantMutation creates new mutation for the RechargeBonusGrant entity.
+func newRechargeBonusGrantMutation(c config, op Op, opts ...rechargebonusgrantOption) *RechargeBonusGrantMutation {
+	m := &RechargeBonusGrantMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRechargeBonusGrant,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRechargeBonusGrantID sets the ID field of the mutation.
+func withRechargeBonusGrantID(id int64) rechargebonusgrantOption {
+	return func(m *RechargeBonusGrantMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RechargeBonusGrant
+		)
+		m.oldValue = func(ctx context.Context) (*RechargeBonusGrant, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RechargeBonusGrant.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRechargeBonusGrant sets the old RechargeBonusGrant of the mutation.
+func withRechargeBonusGrant(node *RechargeBonusGrant) rechargebonusgrantOption {
+	return func(m *RechargeBonusGrantMutation) {
+		m.oldValue = func(context.Context) (*RechargeBonusGrant, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RechargeBonusGrantMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RechargeBonusGrantMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RechargeBonusGrantMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RechargeBonusGrantMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RechargeBonusGrant.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *RechargeBonusGrantMutation) SetUserID(i int64) {
+	m.user_id = &i
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *RechargeBonusGrantMutation) UserID() (r int64, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldUserID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds i to the "user_id" field.
+func (m *RechargeBonusGrantMutation) AddUserID(i int64) {
+	if m.adduser_id != nil {
+		*m.adduser_id += i
+	} else {
+		m.adduser_id = &i
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *RechargeBonusGrantMutation) AddedUserID() (r int64, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *RechargeBonusGrantMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetPercent sets the "percent" field.
+func (m *RechargeBonusGrantMutation) SetPercent(i int) {
+	m.percent = &i
+	m.addpercent = nil
+}
+
+// Percent returns the value of the "percent" field in the mutation.
+func (m *RechargeBonusGrantMutation) Percent() (r int, exists bool) {
+	v := m.percent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPercent returns the old "percent" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldPercent(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPercent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPercent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPercent: %w", err)
+	}
+	return oldValue.Percent, nil
+}
+
+// AddPercent adds i to the "percent" field.
+func (m *RechargeBonusGrantMutation) AddPercent(i int) {
+	if m.addpercent != nil {
+		*m.addpercent += i
+	} else {
+		m.addpercent = &i
+	}
+}
+
+// AddedPercent returns the value that was added to the "percent" field in this mutation.
+func (m *RechargeBonusGrantMutation) AddedPercent() (r int, exists bool) {
+	v := m.addpercent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPercent resets all changes to the "percent" field.
+func (m *RechargeBonusGrantMutation) ResetPercent() {
+	m.percent = nil
+	m.addpercent = nil
+}
+
+// SetTotalUses sets the "total_uses" field.
+func (m *RechargeBonusGrantMutation) SetTotalUses(i int) {
+	m.total_uses = &i
+	m.addtotal_uses = nil
+}
+
+// TotalUses returns the value of the "total_uses" field in the mutation.
+func (m *RechargeBonusGrantMutation) TotalUses() (r int, exists bool) {
+	v := m.total_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotalUses returns the old "total_uses" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldTotalUses(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotalUses is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotalUses requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotalUses: %w", err)
+	}
+	return oldValue.TotalUses, nil
+}
+
+// AddTotalUses adds i to the "total_uses" field.
+func (m *RechargeBonusGrantMutation) AddTotalUses(i int) {
+	if m.addtotal_uses != nil {
+		*m.addtotal_uses += i
+	} else {
+		m.addtotal_uses = &i
+	}
+}
+
+// AddedTotalUses returns the value that was added to the "total_uses" field in this mutation.
+func (m *RechargeBonusGrantMutation) AddedTotalUses() (r int, exists bool) {
+	v := m.addtotal_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotalUses resets all changes to the "total_uses" field.
+func (m *RechargeBonusGrantMutation) ResetTotalUses() {
+	m.total_uses = nil
+	m.addtotal_uses = nil
+}
+
+// SetRemainingUses sets the "remaining_uses" field.
+func (m *RechargeBonusGrantMutation) SetRemainingUses(i int) {
+	m.remaining_uses = &i
+	m.addremaining_uses = nil
+}
+
+// RemainingUses returns the value of the "remaining_uses" field in the mutation.
+func (m *RechargeBonusGrantMutation) RemainingUses() (r int, exists bool) {
+	v := m.remaining_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemainingUses returns the old "remaining_uses" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldRemainingUses(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemainingUses is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemainingUses requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemainingUses: %w", err)
+	}
+	return oldValue.RemainingUses, nil
+}
+
+// AddRemainingUses adds i to the "remaining_uses" field.
+func (m *RechargeBonusGrantMutation) AddRemainingUses(i int) {
+	if m.addremaining_uses != nil {
+		*m.addremaining_uses += i
+	} else {
+		m.addremaining_uses = &i
+	}
+}
+
+// AddedRemainingUses returns the value that was added to the "remaining_uses" field in this mutation.
+func (m *RechargeBonusGrantMutation) AddedRemainingUses() (r int, exists bool) {
+	v := m.addremaining_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRemainingUses resets all changes to the "remaining_uses" field.
+func (m *RechargeBonusGrantMutation) ResetRemainingUses() {
+	m.remaining_uses = nil
+	m.addremaining_uses = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *RechargeBonusGrantMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *RechargeBonusGrantMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *RechargeBonusGrantMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RechargeBonusGrantMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RechargeBonusGrantMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RechargeBonusGrantMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the RechargeBonusGrantMutation builder.
+func (m *RechargeBonusGrantMutation) Where(ps ...predicate.RechargeBonusGrant) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RechargeBonusGrantMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RechargeBonusGrantMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RechargeBonusGrant, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RechargeBonusGrantMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RechargeBonusGrantMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RechargeBonusGrant).
+func (m *RechargeBonusGrantMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RechargeBonusGrantMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.user_id != nil {
+		fields = append(fields, rechargebonusgrant.FieldUserID)
+	}
+	if m.percent != nil {
+		fields = append(fields, rechargebonusgrant.FieldPercent)
+	}
+	if m.total_uses != nil {
+		fields = append(fields, rechargebonusgrant.FieldTotalUses)
+	}
+	if m.remaining_uses != nil {
+		fields = append(fields, rechargebonusgrant.FieldRemainingUses)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, rechargebonusgrant.FieldExpiresAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, rechargebonusgrant.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RechargeBonusGrantMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		return m.UserID()
+	case rechargebonusgrant.FieldPercent:
+		return m.Percent()
+	case rechargebonusgrant.FieldTotalUses:
+		return m.TotalUses()
+	case rechargebonusgrant.FieldRemainingUses:
+		return m.RemainingUses()
+	case rechargebonusgrant.FieldExpiresAt:
+		return m.ExpiresAt()
+	case rechargebonusgrant.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RechargeBonusGrantMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		return m.OldUserID(ctx)
+	case rechargebonusgrant.FieldPercent:
+		return m.OldPercent(ctx)
+	case rechargebonusgrant.FieldTotalUses:
+		return m.OldTotalUses(ctx)
+	case rechargebonusgrant.FieldRemainingUses:
+		return m.OldRemainingUses(ctx)
+	case rechargebonusgrant.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case rechargebonusgrant.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RechargeBonusGrant field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RechargeBonusGrantMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case rechargebonusgrant.FieldPercent:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPercent(v)
+		return nil
+	case rechargebonusgrant.FieldTotalUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotalUses(v)
+		return nil
+	case rechargebonusgrant.FieldRemainingUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemainingUses(v)
+		return nil
+	case rechargebonusgrant.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case rechargebonusgrant.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RechargeBonusGrant field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RechargeBonusGrantMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, rechargebonusgrant.FieldUserID)
+	}
+	if m.addpercent != nil {
+		fields = append(fields, rechargebonusgrant.FieldPercent)
+	}
+	if m.addtotal_uses != nil {
+		fields = append(fields, rechargebonusgrant.FieldTotalUses)
+	}
+	if m.addremaining_uses != nil {
+		fields = append(fields, rechargebonusgrant.FieldRemainingUses)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RechargeBonusGrantMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		return m.AddedUserID()
+	case rechargebonusgrant.FieldPercent:
+		return m.AddedPercent()
+	case rechargebonusgrant.FieldTotalUses:
+		return m.AddedTotalUses()
+	case rechargebonusgrant.FieldRemainingUses:
+		return m.AddedRemainingUses()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RechargeBonusGrantMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	case rechargebonusgrant.FieldPercent:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPercent(v)
+		return nil
+	case rechargebonusgrant.FieldTotalUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotalUses(v)
+		return nil
+	case rechargebonusgrant.FieldRemainingUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRemainingUses(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RechargeBonusGrant numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RechargeBonusGrantMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RechargeBonusGrantMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RechargeBonusGrantMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown RechargeBonusGrant nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RechargeBonusGrantMutation) ResetField(name string) error {
+	switch name {
+	case rechargebonusgrant.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case rechargebonusgrant.FieldPercent:
+		m.ResetPercent()
+		return nil
+	case rechargebonusgrant.FieldTotalUses:
+		m.ResetTotalUses()
+		return nil
+	case rechargebonusgrant.FieldRemainingUses:
+		m.ResetRemainingUses()
+		return nil
+	case rechargebonusgrant.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case rechargebonusgrant.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RechargeBonusGrant field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RechargeBonusGrantMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RechargeBonusGrantMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RechargeBonusGrantMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RechargeBonusGrantMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RechargeBonusGrantMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RechargeBonusGrantMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RechargeBonusGrantMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RechargeBonusGrant unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RechargeBonusGrantMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RechargeBonusGrant edge %s", name)
 }
 
 // RedeemCodeMutation represents an operation that mutates the RedeemCode nodes in the graph.
@@ -47057,8 +48071,8 @@ func (m *UsageCleanupTaskMutation) ResetStatus() {
 }
 
 // SetFilters sets the "filters" field.
-func (m *UsageCleanupTaskMutation) SetFilters(jm json.RawMessage) {
-	m.filters = &jm
+func (m *UsageCleanupTaskMutation) SetFilters(j json.RawMessage) {
+	m.filters = &j
 	m.appendfilters = nil
 }
 
@@ -47088,9 +48102,9 @@ func (m *UsageCleanupTaskMutation) OldFilters(ctx context.Context) (v json.RawMe
 	return oldValue.Filters, nil
 }
 
-// AppendFilters adds jm to the "filters" field.
-func (m *UsageCleanupTaskMutation) AppendFilters(jm json.RawMessage) {
-	m.appendfilters = append(m.appendfilters, jm...)
+// AppendFilters adds j to the "filters" field.
+func (m *UsageCleanupTaskMutation) AppendFilters(j json.RawMessage) {
+	m.appendfilters = append(m.appendfilters, j...)
 }
 
 // AppendedFilters returns the list of values that were appended to the "filters" field in this mutation.

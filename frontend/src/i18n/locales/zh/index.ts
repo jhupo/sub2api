@@ -1,3 +1,4 @@
+import rechargeBonus from './rechargeBonus'
 import landing from './landing'
 import common from './common'
 import dashboard from './dashboard'
@@ -11,6 +12,7 @@ import planAppearance from './planAppearance'
 import guideManager from './guideManager'
 
 export default {
+  rechargeBonus,
   beginnerGuide,
   guideManager,
   planAppearance,

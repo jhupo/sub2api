@@ -1,5 +1,5 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
-import type { SubscriptionPlan } from '@/types/payment'
+import type { RechargeCouponChoice, SubscriptionPlan } from '@/types/payment'
 import { normalizeVisibleMethod } from '@/components/payment/paymentFlow'
 
 export interface ParsedWechatResumeRoute {
@@ -8,6 +8,7 @@ export interface ParsedWechatResumeRoute {
   paymentType: string
   planId?: number
   openid?: string
+  couponChoice?: RechargeCouponChoice
   wechatResumeToken?: string
 }
 
@@ -44,9 +45,17 @@ export function parseWechatResumeRoute(
     ? 'subscription'
     : 'balance'
 
+  let couponChoice: RechargeCouponChoice | undefined
+  if (orderType === 'balance') {
+    const id = Number(readQueryString(query, 'expected_recharge_bonus_id'))
+    if (readQueryString(query, 'skip_recharge_coupon') === 'true') couponChoice = { skip_recharge_coupon: true }
+    else if (Number.isSafeInteger(id) && id > 0) couponChoice = { expected_recharge_bonus_id: id }
+  }
+
   if (wechatResumeToken) {
     return {
       wechatResumeToken,
+      couponChoice,
       paymentType,
       orderType,
       orderAmount: 0,
@@ -68,6 +77,7 @@ export function parseWechatResumeRoute(
 
   return {
     openid,
+    couponChoice,
     paymentType,
     orderType,
     orderAmount,
@@ -77,6 +87,8 @@ export function parseWechatResumeRoute(
 
 export function stripWechatResumeQuery(query: LocationQuery): LocationQueryRaw {
   const nextQuery: LocationQueryRaw = { ...query }
+  delete nextQuery.skip_recharge_coupon
+  delete nextQuery.expected_recharge_bonus_id
   delete nextQuery.wechat_resume
   delete nextQuery.wechat_resume_token
   delete nextQuery.openid

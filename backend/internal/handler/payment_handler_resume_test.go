@@ -57,6 +57,22 @@ func TestApplyWeChatPaymentResumeClaims(t *testing.T) {
 	}
 }
 
+func TestWeChatRechargeResumePreservesQuotedBonus(t *testing.T) {
+	req := CreateOrderRequest{ExpectedRechargeBonusID: 8}
+	err := applyWeChatPaymentResumeClaims(&req, &service.WeChatPaymentResumeClaims{
+		OpenID: "openid-123", OrderType: payment.OrderTypeBalance, ExpectedRechargeBonusID: 7,
+	})
+	require.NoError(t, err)
+	require.EqualValues(t, 7, req.ExpectedRechargeBonusID)
+
+	err = applyWeChatPaymentResumeClaims(&req, &service.WeChatPaymentResumeClaims{
+		OpenID: "openid-123", OrderType: payment.OrderTypeBalance, SkipRechargeCoupon: true,
+	})
+	require.NoError(t, err)
+	require.True(t, req.SkipRechargeCoupon)
+	require.Zero(t, req.ExpectedRechargeBonusID)
+}
+
 func TestApplyWeChatPaymentResumeClaimsRejectsPaymentTypeMismatch(t *testing.T) {
 	t.Parallel()
 

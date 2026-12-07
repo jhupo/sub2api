@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"strconv"
 	"time"
 
@@ -24,6 +25,19 @@ func NewPaymentHandler(paymentService *service.PaymentService, configService *se
 		paymentService: paymentService,
 		configService:  configService,
 	}
+}
+
+// IssueRechargeBonus grants each recipient an independent number of promotional top-ups.
+func (h *PaymentHandler) IssueRechargeBonus(c *gin.Context) {
+	var req service.IssueRechargeBonusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	executeAdminIdempotentJSON(c, "admin.payment.issue_recharge_bonus", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		count, err := h.paymentService.IssueRechargeBonus(ctx, req)
+		return gin.H{"recipients": count}, err
+	})
 }
 
 // --- Dashboard ---
@@ -136,6 +150,8 @@ func (h *PaymentHandler) RetryFulfillment(c *gin.Context) {
 }
 
 type AdminPaymentOrderResult struct {
+	RechargeBonusPercent    int        `json:"recharge_bonus_percent,omitempty"`
+	RechargeBonusAmount     float64    `json:"recharge_bonus_amount,omitempty"`
 	ID                      int64      `json:"id"`
 	UserID                  int64      `json:"user_id"`
 	UserEmail               string     `json:"user_email,omitempty"`
@@ -193,6 +209,8 @@ func sanitizeAdminPaymentOrderForResponse(order *dbent.PaymentOrder) *AdminPayme
 		return nil
 	}
 	return &AdminPaymentOrderResult{
+		RechargeBonusPercent:    order.RechargeBonusPercent,
+		RechargeBonusAmount:     order.RechargeBonusAmount,
 		ID:                      order.ID,
 		UserID:                  order.UserID,
 		UserEmail:               order.UserEmail,

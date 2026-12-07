@@ -84,6 +84,8 @@ func RegisterPaymentRoutes(
 	adminGroup.Use(gin.HandlerFunc(auditLog))
 	adminGroup.Use(middleware.AdminComplianceGuard(settingService))
 	{
+		adminGroup.POST("/recharge-bonuses", adminPaymentHandler.IssueRechargeBonus)
+
 		// Dashboard
 		adminGroup.GET("/dashboard", adminPaymentHandler.GetDashboard)
 

@@ -154,6 +154,75 @@ func (_u *PaymentOrderUpdate) AddFeeRate(v float64) *PaymentOrderUpdate {
 	return _u
 }
 
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdate) SetRechargeBonusGrantID(v int64) *PaymentOrderUpdate {
+	_u.mutation.ResetRechargeBonusGrantID()
+	_u.mutation.SetRechargeBonusGrantID(v)
+	return _u
+}
+
+// SetNillableRechargeBonusGrantID sets the "recharge_bonus_grant_id" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableRechargeBonusGrantID(v *int64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetRechargeBonusGrantID(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusGrantID adds value to the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdate) AddRechargeBonusGrantID(v int64) *PaymentOrderUpdate {
+	_u.mutation.AddRechargeBonusGrantID(v)
+	return _u
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdate) ClearRechargeBonusGrantID() *PaymentOrderUpdate {
+	_u.mutation.ClearRechargeBonusGrantID()
+	return _u
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (_u *PaymentOrderUpdate) SetRechargeBonusPercent(v int) *PaymentOrderUpdate {
+	_u.mutation.ResetRechargeBonusPercent()
+	_u.mutation.SetRechargeBonusPercent(v)
+	return _u
+}
+
+// SetNillableRechargeBonusPercent sets the "recharge_bonus_percent" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableRechargeBonusPercent(v *int) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetRechargeBonusPercent(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusPercent adds value to the "recharge_bonus_percent" field.
+func (_u *PaymentOrderUpdate) AddRechargeBonusPercent(v int) *PaymentOrderUpdate {
+	_u.mutation.AddRechargeBonusPercent(v)
+	return _u
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdate) SetRechargeBonusAmount(v float64) *PaymentOrderUpdate {
+	_u.mutation.ResetRechargeBonusAmount()
+	_u.mutation.SetRechargeBonusAmount(v)
+	return _u
+}
+
+// SetNillableRechargeBonusAmount sets the "recharge_bonus_amount" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableRechargeBonusAmount(v *float64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetRechargeBonusAmount(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusAmount adds value to the "recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdate) AddRechargeBonusAmount(v float64) *PaymentOrderUpdate {
+	_u.mutation.AddRechargeBonusAmount(v)
+	return _u
+}
+
 // SetRechargeCode sets the "recharge_code" field.
 func (_u *PaymentOrderUpdate) SetRechargeCode(v string) *PaymentOrderUpdate {
 	_u.mutation.SetRechargeCode(v)
@@ -893,6 +962,27 @@ func (_u *PaymentOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.AddedFeeRate(); ok {
 		_spec.AddField(paymentorder.FieldFeeRate, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.RechargeBonusGrantID(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusGrantID(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64, value)
+	}
+	if _u.mutation.RechargeBonusGrantIDCleared() {
+		_spec.ClearField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RechargeBonusPercent(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusPercent(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.RechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusAmount(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusAmount, field.TypeFloat64, value)
+	}
 	if value, ok := _u.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)
 	}
@@ -1232,6 +1322,75 @@ func (_u *PaymentOrderUpdateOne) SetNillableFeeRate(v *float64) *PaymentOrderUpd
 // AddFeeRate adds value to the "fee_rate" field.
 func (_u *PaymentOrderUpdateOne) AddFeeRate(v float64) *PaymentOrderUpdateOne {
 	_u.mutation.AddFeeRate(v)
+	return _u
+}
+
+// SetRechargeBonusGrantID sets the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdateOne) SetRechargeBonusGrantID(v int64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetRechargeBonusGrantID()
+	_u.mutation.SetRechargeBonusGrantID(v)
+	return _u
+}
+
+// SetNillableRechargeBonusGrantID sets the "recharge_bonus_grant_id" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableRechargeBonusGrantID(v *int64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetRechargeBonusGrantID(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusGrantID adds value to the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdateOne) AddRechargeBonusGrantID(v int64) *PaymentOrderUpdateOne {
+	_u.mutation.AddRechargeBonusGrantID(v)
+	return _u
+}
+
+// ClearRechargeBonusGrantID clears the value of the "recharge_bonus_grant_id" field.
+func (_u *PaymentOrderUpdateOne) ClearRechargeBonusGrantID() *PaymentOrderUpdateOne {
+	_u.mutation.ClearRechargeBonusGrantID()
+	return _u
+}
+
+// SetRechargeBonusPercent sets the "recharge_bonus_percent" field.
+func (_u *PaymentOrderUpdateOne) SetRechargeBonusPercent(v int) *PaymentOrderUpdateOne {
+	_u.mutation.ResetRechargeBonusPercent()
+	_u.mutation.SetRechargeBonusPercent(v)
+	return _u
+}
+
+// SetNillableRechargeBonusPercent sets the "recharge_bonus_percent" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableRechargeBonusPercent(v *int) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetRechargeBonusPercent(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusPercent adds value to the "recharge_bonus_percent" field.
+func (_u *PaymentOrderUpdateOne) AddRechargeBonusPercent(v int) *PaymentOrderUpdateOne {
+	_u.mutation.AddRechargeBonusPercent(v)
+	return _u
+}
+
+// SetRechargeBonusAmount sets the "recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdateOne) SetRechargeBonusAmount(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetRechargeBonusAmount()
+	_u.mutation.SetRechargeBonusAmount(v)
+	return _u
+}
+
+// SetNillableRechargeBonusAmount sets the "recharge_bonus_amount" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableRechargeBonusAmount(v *float64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetRechargeBonusAmount(*v)
+	}
+	return _u
+}
+
+// AddRechargeBonusAmount adds value to the "recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdateOne) AddRechargeBonusAmount(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.AddRechargeBonusAmount(v)
 	return _u
 }
 
@@ -2003,6 +2162,27 @@ func (_u *PaymentOrderUpdateOne) sqlSave(ctx context.Context) (_node *PaymentOrd
 	}
 	if value, ok := _u.mutation.AddedFeeRate(); ok {
 		_spec.AddField(paymentorder.FieldFeeRate, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.RechargeBonusGrantID(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusGrantID(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64, value)
+	}
+	if _u.mutation.RechargeBonusGrantIDCleared() {
+		_spec.ClearField(paymentorder.FieldRechargeBonusGrantID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RechargeBonusPercent(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusPercent(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.RechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedRechargeBonusAmount(); ok {
+		_spec.AddField(paymentorder.FieldRechargeBonusAmount, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)

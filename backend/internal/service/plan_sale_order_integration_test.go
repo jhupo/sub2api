@@ -49,7 +49,11 @@ func TestSaleOrderLocksPriceAndPreservesEntitlement(t *testing.T) {
 		_, err = db.Exec("DELETE FROM subscription_plans WHERE id = $1", plan.ID)
 		require.NoError(t, err)
 	})
-	request := CreateOrderRequest{UserID: user.ID, PlanID: plan.ID, OrderType: payment.OrderTypeSubscription, Amount: 35, PaymentType: payment.TypeAlipay}
+	_, err = service.IssueRechargeBonus(ctx, IssueRechargeBonusRequest{UserIDs: []int64{user.ID}, Uses: 1, Percent: 15, ExpiresAt: time.Now().Add(time.Hour)})
+	require.NoError(t, err)
+	coupon, err := service.AvailableRechargeBonus(ctx, user.ID)
+	require.NoError(t, err)
+	request := CreateOrderRequest{UserID: user.ID, ExpectedRechargeBonusID: coupon.ID, PlanID: plan.ID, OrderType: payment.OrderTypeSubscription, Amount: 35, PaymentType: payment.TypeAlipay}
 	quoted, err := service.validateSubOrder(ctx, request)
 	require.NoError(t, err)
 	createOrder := func() (*dbent.PaymentOrder, error) {
@@ -57,6 +61,9 @@ func TestSaleOrderLocksPriceAndPreservesEntitlement(t *testing.T) {
 	}
 	order, err := createOrder()
 	require.NoError(t, err)
+	require.Nil(t, order.RechargeBonusGrantID)
+	require.Zero(t, order.RechargeBonusAmount)
+	require.Equal(t, 1, client.RechargeBonusGrant.GetX(ctx, coupon.ID).RemainingUses)
 	require.Equal(t, 35.0, order.Amount)
 	require.Equal(t, 35.0, order.PayAmount)
 	require.Equal(t, 12.0, order.EntitlementSnapshot["validity_hours"])

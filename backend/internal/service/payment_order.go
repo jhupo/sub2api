@@ -107,9 +107,12 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
 	if err != nil {
-		_, _ = s.entClient.PaymentOrder.UpdateOneID(order.ID).
-			SetStatus(OrderStatusFailed).
-			Save(ctx)
+		_, releaseErr := s.transitionRechargeOrder(ctx, order, false, time.Now(), func(client *dbent.Client) (int, error) {
+			return client.PaymentOrder.Update().Where(paymentorder.ID(order.ID), paymentorder.StatusEQ(OrderStatusPending)).SetStatus(OrderStatusFailed).Save(ctx)
+		})
+		if releaseErr != nil {
+			return nil, fmt.Errorf("mark failed payment order: %w", releaseErr)
+		}
 		return nil, err
 	}
 	return resp, nil
@@ -222,6 +225,19 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		SetExpiresAt(exp).
 		SetClientIP(req.ClientIP).
 		SetSrcHost(req.SrcHost)
+	if req.OrderType == payment.OrderTypeBalance && !req.SkipRechargeCoupon {
+		grant, bonus, err := reserveRechargeBonus(ctx, tx, req.UserID, req.ExpectedRechargeBonusID, orderAmount)
+		if err != nil {
+			return nil, err
+		}
+		if grant != nil {
+			b.SetRechargeBonusGrantID(grant.ID).SetRechargeBonusPercent(grant.Percent).SetRechargeBonusAmount(bonus).
+				SetAmount(decimal.NewFromFloat(orderAmount).Add(decimal.NewFromFloat(bonus)).InexactFloat64())
+			if grant.ExpiresAt.Before(exp) {
+				b.SetExpiresAt(grant.ExpiresAt)
+			}
+		}
+	}
 	if req.SrcURL != "" {
 		b.SetSrcURL(req.SrcURL)
 	}
@@ -519,12 +535,13 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		return nil, fmt.Errorf("update order with payment details: %w", err)
 	}
 	s.writeAuditLog(ctx, order.ID, "ORDER_CREATED", fmt.Sprintf("user:%d", req.UserID), map[string]any{
-		"paymentAmount":  req.Amount,
-		"creditedAmount": order.Amount,
-		"payAmount":      order.PayAmount,
-		"paymentType":    req.PaymentType,
-		"orderType":      req.OrderType,
-		"paymentSource":  NormalizePaymentSource(req.PaymentSource),
+		"paymentAmount":       req.Amount,
+		"creditedAmount":      order.Amount,
+		"rechargeBonusAmount": order.RechargeBonusAmount,
+		"payAmount":           order.PayAmount,
+		"paymentType":         req.PaymentType,
+		"orderType":           req.OrderType,
+		"paymentSource":       NormalizePaymentSource(req.PaymentSource),
 	})
 	resultType := pr.ResultType
 	if resultType == "" {
@@ -811,6 +828,11 @@ func buildWeChatPaymentOAuthStartURL(req CreateOrderRequest, scope string) (stri
 	}
 	q := u.Query()
 	q.Set("payment_type", strings.TrimSpace(req.PaymentType))
+	if req.OrderType == payment.OrderTypeBalance && req.SkipRechargeCoupon {
+		q.Set("skip_recharge_coupon", "true")
+	} else if req.OrderType == payment.OrderTypeBalance && req.ExpectedRechargeBonusID > 0 {
+		q.Set("expected_recharge_bonus_id", strconv.FormatInt(req.ExpectedRechargeBonusID, 10))
+	}
 	if req.Amount > 0 {
 		q.Set("amount", strconv.FormatFloat(req.Amount, 'f', -1, 64))
 	}

@@ -28,6 +28,12 @@ const (
 	FieldPayAmount = "pay_amount"
 	// FieldFeeRate holds the string denoting the fee_rate field in the database.
 	FieldFeeRate = "fee_rate"
+	// FieldRechargeBonusGrantID holds the string denoting the recharge_bonus_grant_id field in the database.
+	FieldRechargeBonusGrantID = "recharge_bonus_grant_id"
+	// FieldRechargeBonusPercent holds the string denoting the recharge_bonus_percent field in the database.
+	FieldRechargeBonusPercent = "recharge_bonus_percent"
+	// FieldRechargeBonusAmount holds the string denoting the recharge_bonus_amount field in the database.
+	FieldRechargeBonusAmount = "recharge_bonus_amount"
 	// FieldRechargeCode holds the string denoting the recharge_code field in the database.
 	FieldRechargeCode = "recharge_code"
 	// FieldOutTradeNo holds the string denoting the out_trade_no field in the database.
@@ -117,6 +123,9 @@ var Columns = []string{
 	FieldAmount,
 	FieldPayAmount,
 	FieldFeeRate,
+	FieldRechargeBonusGrantID,
+	FieldRechargeBonusPercent,
+	FieldRechargeBonusAmount,
 	FieldRechargeCode,
 	FieldOutTradeNo,
 	FieldPaymentType,
@@ -169,6 +178,10 @@ var (
 	UserNameValidator func(string) error
 	// DefaultFeeRate holds the default value on creation for the "fee_rate" field.
 	DefaultFeeRate float64
+	// DefaultRechargeBonusPercent holds the default value on creation for the "recharge_bonus_percent" field.
+	DefaultRechargeBonusPercent int
+	// DefaultRechargeBonusAmount holds the default value on creation for the "recharge_bonus_amount" field.
+	DefaultRechargeBonusAmount float64
 	// RechargeCodeValidator is a validator for the "recharge_code" field. It is called by the builders before save.
 	RechargeCodeValidator func(string) error
 	// DefaultOutTradeNo holds the default value on creation for the "out_trade_no" field.
@@ -250,6 +263,21 @@ func ByPayAmount(opts ...sql.OrderTermOption) OrderOption {
 // ByFeeRate orders the results by the fee_rate field.
 func ByFeeRate(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFeeRate, opts...).ToFunc()
+}
+
+// ByRechargeBonusGrantID orders the results by the recharge_bonus_grant_id field.
+func ByRechargeBonusGrantID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRechargeBonusGrantID, opts...).ToFunc()
+}
+
+// ByRechargeBonusPercent orders the results by the recharge_bonus_percent field.
+func ByRechargeBonusPercent(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRechargeBonusPercent, opts...).ToFunc()
+}
+
+// ByRechargeBonusAmount orders the results by the recharge_bonus_amount field.
+func ByRechargeBonusAmount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRechargeBonusAmount, opts...).ToFunc()
 }
 
 // ByRechargeCode orders the results by the recharge_code field.

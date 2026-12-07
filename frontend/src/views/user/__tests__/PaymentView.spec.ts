@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import PaymentView from '../PaymentView.vue'
+import AmountInput from '@/components/payment/AmountInput.vue'
 import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
@@ -298,6 +299,75 @@ describe('PaymentView purchase tabs', () => {
 
     expect(wrapper.text()).toContain('payment.tabTopUp')
     expect(wrapper.text()).toContain('payment.tabSubscribe')
+  })
+
+  it('shows the extra credit on the normal credited amount and sends the quoted grant', async () => {
+    const wrapper = await mountSubscriptionPlanList(0, {
+      checkout: { balance_recharge_multiplier: 2, recharge_bonus: { id: 42, remaining_uses: 3, percent: 10, expires_at: new Date(Date.now() + 60000).toISOString() } },
+      query: {},
+    })
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    expect(wrapper.text()).toContain('+$20.00')
+    expect(wrapper.text()).toContain('$220.00')
+    createOrder.mockRejectedValueOnce({ reason: 'RECHARGE_BONUS_CHANGED' })
+    getCheckoutInfo.mockResolvedValueOnce(checkoutInfoFixture({ balance_recharge_multiplier: 2 }))
+    await wrapper.findAll('button').find(b => b.text().includes('payment.createOrder'))!.trigger('click')
+    await flushPromises()
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 100, expected_recharge_bonus_id: 42 }))
+    expect(showError).toHaveBeenCalledWith('rechargeBonus.changed')
+    expect(wrapper.text()).not.toContain('$220.00')
+    wrapper.unmount()
+  })
+
+  it('lists available coupons and keeps an unchecked coupon out of the order and QR retry', async () => {
+    const expires = new Date(Date.now() + 3600000).toISOString()
+    const later = new Date(Date.now() + 7200000).toISOString()
+    const wrapper = await mountSubscriptionPlanList(0, {
+      query: {},
+      checkout: { balance_recharge_multiplier: 2, recharge_coupons: [
+        { id: 42, percent: 15, remaining_uses: 1, expires_at: expires },
+        { id: 43, percent: 10, remaining_uses: 2, expires_at: later },
+      ] },
+    })
+    const checkbox = wrapper.get<HTMLInputElement>('input[type=checkbox]')
+    expect(checkbox.element.checked).toBe(true)
+    expect(wrapper.findAll('time').map(time => time.attributes('datetime'))).toEqual([expires, later])
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    expect(wrapper.text()).toContain('$230.00')
+    await checkbox.setValue(false)
+    expect(wrapper.text()).toContain('$200.00')
+    expect(wrapper.text()).not.toContain('rechargeBonus.extra')
+    await checkbox.setValue(true)
+    expect(wrapper.text()).toContain('+$30.00')
+    await checkbox.setValue(false)
+    createOrder.mockRejectedValueOnce({ reason: 'PAYMENT_GATEWAY_ERROR' }).mockResolvedValueOnce({
+      ...jsapiOrderFixture('coupon-qr'), result_type: 'order_created', qr_code: 'test-qr',
+    })
+    await wrapper.findAll('button').find(b => b.text().includes('payment.createOrder'))!.trigger('click')
+    await flushPromises()
+    expect(createOrder).toHaveBeenCalledTimes(2)
+    for (const [payload] of createOrder.mock.calls) {
+      expect(payload).toMatchObject({ order_type: 'balance', amount: 100, skip_recharge_coupon: true })
+      expect(payload).not.toHaveProperty('expected_recharge_bonus_id')
+    }
+    wrapper.unmount()
+  })
+
+  it('keeps a balance coupon out of subscription checkout', async () => {
+    const wrapper = await mountSubscriptionConfirm({
+      checkout: { recharge_coupons: [{ id: 41, percent: 15, remaining_uses: 3, expires_at: '2099-01-01T00:00:00Z' }] },
+    })
+    expect(wrapper.text()).not.toContain('rechargeBonus.title')
+    createOrder.mockRejectedValueOnce(new Error('test gateway'))
+    await wrapper.findAll('button').find(b => b.text().includes('payment.createOrder'))!.trigger('click')
+    await flushPromises()
+    const payload = createOrder.mock.calls[0]?.[0]
+    expect(payload).toMatchObject({ order_type: 'subscription', plan_id: 7 })
+    expect(payload).not.toHaveProperty('expected_recharge_bonus_id')
+    expect(payload).not.toHaveProperty('skip_recharge_coupon')
+    wrapper.unmount()
   })
 
   it('opens subscriptions when balance top-up is disabled', async () => {

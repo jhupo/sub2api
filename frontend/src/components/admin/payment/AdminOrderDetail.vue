@@ -32,6 +32,7 @@
         <div v-if="order.amount !== order.pay_amount">
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</p>
           <p class="text-sm font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ order.amount.toFixed(2) }}</p>
+          <p v-if="order.recharge_bonus_amount" class="text-xs text-emerald-600">{{ t('rechargeBonus.extra') }} ({{ order.recharge_bonus_percent }}%) +{{ creditedAmountSymbol }}{{ order.recharge_bonus_amount.toFixed(2) }}</p>
         </div>
         <div>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p>

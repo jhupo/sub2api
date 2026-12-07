@@ -90,6 +90,21 @@ func FeeRate(v float64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldFeeRate, v))
 }
 
+// RechargeBonusGrantID applies equality check predicate on the "recharge_bonus_grant_id" field. It's identical to RechargeBonusGrantIDEQ.
+func RechargeBonusGrantID(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusPercent applies equality check predicate on the "recharge_bonus_percent" field. It's identical to RechargeBonusPercentEQ.
+func RechargeBonusPercent(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusAmount applies equality check predicate on the "recharge_bonus_amount" field. It's identical to RechargeBonusAmountEQ.
+func RechargeBonusAmount(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusAmount, v))
+}
+
 // RechargeCode applies equality check predicate on the "recharge_code" field. It's identical to RechargeCodeEQ.
 func RechargeCode(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeCode, v))
@@ -588,6 +603,136 @@ func FeeRateLT(v float64) predicate.PaymentOrder {
 // FeeRateLTE applies the LTE predicate on the "fee_rate" field.
 func FeeRateLTE(v float64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldLTE(FieldFeeRate, v))
+}
+
+// RechargeBonusGrantIDEQ applies the EQ predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDEQ(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDNEQ applies the NEQ predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDNEQ(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDIn applies the In predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDIn(vs ...int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldRechargeBonusGrantID, vs...))
+}
+
+// RechargeBonusGrantIDNotIn applies the NotIn predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDNotIn(vs ...int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldRechargeBonusGrantID, vs...))
+}
+
+// RechargeBonusGrantIDGT applies the GT predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDGT(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDGTE applies the GTE predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDGTE(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDLT applies the LT predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDLT(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDLTE applies the LTE predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDLTE(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldRechargeBonusGrantID, v))
+}
+
+// RechargeBonusGrantIDIsNil applies the IsNil predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDIsNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIsNull(FieldRechargeBonusGrantID))
+}
+
+// RechargeBonusGrantIDNotNil applies the NotNil predicate on the "recharge_bonus_grant_id" field.
+func RechargeBonusGrantIDNotNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotNull(FieldRechargeBonusGrantID))
+}
+
+// RechargeBonusPercentEQ applies the EQ predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentEQ(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusPercentNEQ applies the NEQ predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentNEQ(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusPercentIn applies the In predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentIn(vs ...int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldRechargeBonusPercent, vs...))
+}
+
+// RechargeBonusPercentNotIn applies the NotIn predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentNotIn(vs ...int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldRechargeBonusPercent, vs...))
+}
+
+// RechargeBonusPercentGT applies the GT predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentGT(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusPercentGTE applies the GTE predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentGTE(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusPercentLT applies the LT predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentLT(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusPercentLTE applies the LTE predicate on the "recharge_bonus_percent" field.
+func RechargeBonusPercentLTE(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldRechargeBonusPercent, v))
+}
+
+// RechargeBonusAmountEQ applies the EQ predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeBonusAmount, v))
+}
+
+// RechargeBonusAmountNEQ applies the NEQ predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountNEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldRechargeBonusAmount, v))
+}
+
+// RechargeBonusAmountIn applies the In predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldRechargeBonusAmount, vs...))
+}
+
+// RechargeBonusAmountNotIn applies the NotIn predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountNotIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldRechargeBonusAmount, vs...))
+}
+
+// RechargeBonusAmountGT applies the GT predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountGT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldRechargeBonusAmount, v))
+}
+
+// RechargeBonusAmountGTE applies the GTE predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountGTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldRechargeBonusAmount, v))
+}
+
+// RechargeBonusAmountLT applies the LT predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountLT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldRechargeBonusAmount, v))
+}
+
+// RechargeBonusAmountLTE applies the LTE predicate on the "recharge_bonus_amount" field.
+func RechargeBonusAmountLTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldRechargeBonusAmount, v))
 }
 
 // RechargeCodeEQ applies the EQ predicate on the "recharge_code" field.

@@ -18,9 +18,10 @@
         <span v-if="row.fee_rate > 0" class="ml-1 text-xs text-gray-400" :title="t('payment.orders.fee') + ': ' + row.fee_rate + '%'">
           ({{ t('payment.orders.fee') }} {{ row.fee_rate }}%)
         </span>
-        <div v-if="row.amount !== row.pay_amount" class="text-xs text-gray-500">
+        <div v-if="row.amount !== row.pay_amount || row.recharge_bonus_amount" class="text-xs text-gray-500">
           {{ t('payment.orders.creditedAmount') }}: {{ creditedAmountSymbol }}{{ row.amount.toFixed(2) }}
         </div>
+        <div v-if="row.recharge_bonus_amount" class="text-xs text-emerald-600">{{ t('rechargeBonus.extra') }} +{{ creditedAmountSymbol }}{{ row.recharge_bonus_amount.toFixed(2) }}</div>
       </div>
     </template>
     <template #cell-payment_type="{ value }">

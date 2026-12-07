@@ -20,6 +20,12 @@ describe('parseWechatResumeRoute', () => {
     })
   })
 
+  it.each([{ wechat_resume_token: 'signed-token' }, { openid: 'legacy' }])('preserves the coupon opt-out through WeChat', (auth) => {
+    const query = { ...auth, order_type: 'balance', amount: '100', skip_recharge_coupon: 'true' }
+    expect(parseWechatResumeRoute(query, [], 0)?.couponChoice).toEqual({ skip_recharge_coupon: true })
+    expect(stripWechatResumeQuery(query)).toEqual({})
+  })
+
   it('falls back to legacy openid-based resume when opaque token is absent', () => {
     expect(parseWechatResumeRoute({
       wechat_resume: '1',

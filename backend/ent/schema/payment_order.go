@@ -50,6 +50,9 @@ func (PaymentOrder) Fields() []ent.Field {
 		field.Float("fee_rate").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(0),
+		field.Int64("recharge_bonus_grant_id").Optional().Nillable(),
+		field.Int("recharge_bonus_percent").Default(0),
+		field.Float("recharge_bonus_amount").Default(0).SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}),
 		field.String("recharge_code").
 			MaxLen(64),
 

@@ -61,7 +61,16 @@ export interface MethodLimitsResponse {
 }
 
 /** Response from /payment/checkout-info API — single call for the payment page */
+export interface RechargeCoupon {
+  id: number
+  percent: number
+  remaining_uses: number
+  expires_at: string
+}
+
 export interface CheckoutInfoResponse {
+  recharge_coupons?: RechargeCoupon[]
+  recharge_bonus?: RechargeCoupon
   methods: Record<string, MethodLimit>
   global_min: number
   global_max: number
@@ -83,6 +92,8 @@ export interface CheckoutInfoResponse {
 // ==================== Orders ====================
 
 export interface PaymentOrder {
+  recharge_bonus_amount?: number
+  recharge_bonus_percent?: number
   id: number
   user_id: number
   amount: number
@@ -182,7 +193,12 @@ export interface ProviderInstance {
 
 // ==================== Request / Response ====================
 
-export interface CreateOrderRequest {
+export interface RechargeCouponChoice {
+  expected_recharge_bonus_id?: number
+  skip_recharge_coupon?: boolean
+}
+
+export interface CreateOrderRequest extends RechargeCouponChoice {
   amount: number
   payment_type: string
   order_type: string
