@@ -5,6 +5,7 @@
 
 import { apiClient } from '../client'
 import type {
+  RechargeCoupon,
   DashboardStats,
   PaymentOrder,
   PaymentChannel,
@@ -68,6 +69,14 @@ export type PaymentDashboardParams =
 export const adminPaymentAPI = {
   issueRechargeBonus(data: { all_users: boolean; user_ids: number[]; percent: number; uses: number; expires_at: string }, key: string) {
     return apiClient.post<{ recipients: number }>('/admin/payment/recharge-bonuses', data, { headers: { 'Idempotency-Key': key } })
+  },
+
+  listUserRechargeCoupons(userId: number) {
+    return apiClient.get<RechargeCoupon[]>(`/admin/payment/users/${userId}/recharge-coupons`)
+  },
+
+  revokeUserRechargeCoupon(userId: number, couponId: number) {
+    return apiClient.delete(`/admin/payment/users/${userId}/recharge-coupons/${couponId}`)
   },
 
   // ==================== Config ====================

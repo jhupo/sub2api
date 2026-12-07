@@ -1821,7 +1821,7 @@ func init() {
 	// rechargebonusgrant.RemainingUsesValidator is a validator for the "remaining_uses" field. It is called by the builders before save.
 	rechargebonusgrant.RemainingUsesValidator = rechargebonusgrantDescRemainingUses.Validators[0].(func(int) error)
 	// rechargebonusgrantDescCreatedAt is the schema descriptor for created_at field.
-	rechargebonusgrantDescCreatedAt := rechargebonusgrantFields[5].Descriptor()
+	rechargebonusgrantDescCreatedAt := rechargebonusgrantFields[6].Descriptor()
 	// rechargebonusgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
 	rechargebonusgrant.DefaultCreatedAt = rechargebonusgrantDescCreatedAt.Default.(func() time.Time)
 	redeemcodeFields := schema.RedeemCode{}.Fields()

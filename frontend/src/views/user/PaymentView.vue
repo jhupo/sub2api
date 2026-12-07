@@ -84,18 +84,22 @@
                       {{ t('rechargeBonus.apply') }}
                     </label>
                   </div>
-                  <p class="mt-2 text-sm">{{ t('rechargeBonus.offer', { percent: bonus.percent, n: bonus.remaining_uses }) }}</p>
-                  <p class="mt-1 text-xs">{{ t('rechargeBonus.expires') }} <time :datetime="bonus.expires_at">{{ formatDateTime(bonus.expires_at) }}</time></p>
-                  <p class="mt-1 text-xs">{{ t('rechargeBonus.confirmBeforeExpiry') }}</p>
-                  <details v-if="coupons.length > 1" class="mt-3 border-t border-emerald-200 pt-2 text-sm dark:border-emerald-800">
-                    <summary class="cursor-pointer">{{ t('rechargeBonus.otherCoupons', { n: coupons.length - 1 }) }}</summary>
-                    <ul class="mt-2 space-y-2">
-                      <li v-for="coupon in coupons.slice(1)" :key="coupon.id">
+                  <fieldset v-if="coupons.length > 1" class="mt-3 grid gap-2 sm:grid-cols-2" :disabled="submitting || !useCoupon">
+                    <legend class="sr-only">{{ t('rechargeBonus.choose') }}</legend>
+                    <label v-for="coupon in coupons" :key="coupon.id" class="flex items-start gap-2 rounded-lg border p-3 text-sm"
+                      :class="useCoupon && bonus.id === coupon.id ? 'border-emerald-600 bg-white dark:bg-emerald-950' : 'border-emerald-200 dark:border-emerald-800'">
+                      <input v-model="selectedCouponId" type="radio" name="recharge-coupon" :value="coupon.id" class="mt-1 accent-emerald-700" />
+                      <span>
                         {{ t('rechargeBonus.offer', { percent: coupon.percent, n: coupon.remaining_uses }) }}
-                        <span class="block text-xs">{{ t('rechargeBonus.expires') }} <time :datetime="coupon.expires_at">{{ formatDateTime(coupon.expires_at) }}</time></span>
-                      </li>
-                    </ul>
-                  </details>
+                        <span class="mt-1 block text-xs">{{ t('rechargeBonus.expires') }} <time :datetime="coupon.expires_at">{{ formatDateTime(coupon.expires_at) }}</time></span>
+                      </span>
+                    </label>
+                  </fieldset>
+                  <template v-else>
+                    <p class="mt-2 text-sm">{{ t('rechargeBonus.offer', { percent: bonus.percent, n: bonus.remaining_uses }) }}</p>
+                    <p class="mt-1 text-xs">{{ t('rechargeBonus.expires') }} <time :datetime="bonus.expires_at">{{ formatDateTime(bonus.expires_at) }}</time></p>
+                  </template>
+                  <p class="mt-2 text-xs">{{ t('rechargeBonus.confirmBeforeExpiry') }}</p>
                 </div>
                 <div class="mt-7">
                   <AmountInput
@@ -485,7 +489,16 @@ const coupons = computed(() => {
   const offers = recharge_coupons ?? (recharge_bonus ? [recharge_bonus] : [])
   return offers.filter(coupon => coupon.remaining_uses > 0 && new Date(coupon.expires_at).getTime() > clockNow.value)
 })
-const bonus = computed(() => coupons.value[0])
+const selectedCouponId = ref<number | null>(null)
+watch(coupons, offers => {
+  if (offers.some(coupon => coupon.id === selectedCouponId.value)) return
+  if (selectedCouponId.value !== null && useCoupon.value) {
+    useCoupon.value = false
+    appStore.showError(t('rechargeBonus.changed'))
+  }
+  selectedCouponId.value = offers[0]?.id ?? null
+}, { immediate: true })
+const bonus = computed(() => coupons.value.find(coupon => coupon.id === selectedCouponId.value))
 const currentCouponChoice = computed<RechargeCouponChoice>(() => useCoupon.value && bonus.value
   ? { expected_recharge_bonus_id: bonus.value.id }
   : { skip_recharge_coupon: true })

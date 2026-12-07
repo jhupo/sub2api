@@ -13,9 +13,11 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/authidentity"
 	"github.com/Wei-Shaw/sub2api/ent/authidentitychannel"
+	"github.com/Wei-Shaw/sub2api/ent/rechargebonusgrant"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/shopspring/decimal"
 )
 
 // User management implementations
@@ -29,6 +31,25 @@ func (s *adminServiceImpl) ListUsers(ctx context.Context, page, pageSize int, fi
 		userIDs := make([]int64, 0, len(users))
 		for i := range users {
 			userIDs = append(userIDs, users[i].ID)
+		}
+		if s.entClient != nil {
+			var counts []struct {
+				UserID int64 `json:"user_id"`
+				Count  int
+			}
+			err := s.entClient.RechargeBonusGrant.Query().Where(rechargebonusgrant.UserIDIn(userIDs...),
+				rechargebonusgrant.RevokedAtIsNil(), rechargebonusgrant.RemainingUsesGT(0), rechargebonusgrant.ExpiresAtGT(time.Now().UTC())).
+				GroupBy(rechargebonusgrant.FieldUserID).Aggregate(dbent.Count()).Scan(ctx, &counts)
+			if err != nil {
+				return nil, 0, err
+			}
+			byUser := make(map[int64]int, len(counts))
+			for _, row := range counts {
+				byUser[row.UserID] = row.Count
+			}
+			for i := range users {
+				users[i].AvailableCouponCount = byUser[users[i].ID]
+			}
 		}
 		lastUsedByUserID, latestErr := s.userRepo.GetLatestUsedAtByUserIDs(ctx, userIDs)
 		if latestErr != nil {
@@ -525,6 +546,68 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 		}
 	}
 	return affected, nil
+}
+
+type NegativeBalanceResetResult struct {
+	Users  int             `json:"users"`
+	Credit decimal.Decimal `json:"credit"`
+}
+
+// Lock and recheck the current balance before recording the precise adjustment.
+// The existing balance trigger publishes each committed delta to the live-wallet outbox.
+func (s *adminServiceImpl) ResetNegativeBalances(ctx context.Context) (*NegativeBalanceResetResult, error) {
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	rows, err := tx.Client().QueryContext(ctx, `
+		WITH debt AS (
+			SELECT id, balance FROM users
+			WHERE deleted_at IS NULL AND balance < 0 ORDER BY id FOR UPDATE
+		), adjusted AS (
+			UPDATE users u SET balance = 0, updated_at = NOW()
+			FROM debt WHERE u.id = debt.id AND u.balance < 0 AND u.deleted_at IS NULL
+			RETURNING u.id, -debt.balance AS credit
+		)
+		INSERT INTO redeem_codes (code, type, value, status, used_by, used_at, notes, created_at)
+		SELECT replace(gen_random_uuid()::text, '-', ''), $1, credit, $2, id, NOW(), '管理员批量负余额归零', NOW() FROM adjusted
+		RETURNING used_by, value`, AdjustmentTypeAdminBalance, StatusUsed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type adjustment struct {
+		id     int64
+		credit decimal.Decimal
+	}
+	var adjustments []adjustment
+	result := &NegativeBalanceResetResult{Credit: decimal.Zero}
+	for rows.Next() {
+		var a adjustment
+		if err := rows.Scan(&a.id, &a.credit); err != nil {
+			return nil, err
+		}
+		adjustments = append(adjustments, a)
+		result.Credit = result.Credit.Add(a.credit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	for _, a := range adjustments {
+		syncCommittedLiveBalanceAdjustment(s.billingCacheService, a.id, newLiveBalanceAdjustmentEventID("admin-balance-reset"), a.credit.InexactFloat64())
+		if s.authCacheInvalidator != nil {
+			s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, a.id)
+		}
+	}
+	result.Users = len(adjustments)
+	return result, nil
 }
 
 func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error) {

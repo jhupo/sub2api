@@ -252,6 +252,7 @@
               {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
             </button>
 
+            <button class="btn btn-secondary" :disabled="resettingBalances" @click="openResetBalances">{{ t('rechargeBonus.resetBalances') }}</button>
             <button class="btn btn-secondary" @click="showRechargeBonus = true">{{ t('rechargeBonus.issue') }}</button>
             <!-- Create User Button (full width on mobile, auto width on desktop) -->
             <button @click="showCreateModal = true" class="btn btn-primary flex-1 md:flex-initial">
@@ -293,6 +294,11 @@
             </div>
           </template>
 
+          <template #cell-coupons="{ row }">
+            <button class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" @click="couponUser = row">
+              {{ t('rechargeBonus.count', { n: row.available_coupon_count ?? 0 }) }}
+            </button>
+          </template>
           <template #cell-username="{ value }">
             <span class="text-sm text-gray-700 dark:text-gray-300">{{ value || '-' }}</span>
           </template>
@@ -746,7 +752,9 @@
     </Teleport>
 
     <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <UserRechargeBonusDialog v-if="showRechargeBonus" :selected-ids="selectedIds" @close="showRechargeBonus = false" />
+    <UserRechargeBonusDialog v-if="showRechargeBonus" :selected-ids="selectedIds" @issued="loadUsers" @close="showRechargeBonus = false" />
+    <UserCouponListDialog v-if="couponUser" :key="couponUser.id" :user="couponUser" @changed="loadUsers" @close="couponUser = null" />
+    <ConfirmDialog :show="showResetBalances" :title="t('rechargeBonus.resetBalances')" :message="t('rechargeBonus.resetConfirm')" :danger="true" @confirm="resetNegativeBalances" @cancel="showResetBalances = false" />
     <UserCreateModal :show="showCreateModal" @close="showCreateModal = false" @success="loadUsers" />
     <UserEditModal :show="showEditModal" :user="editingUser" @close="closeEditModal" @success="loadUsers" />
     <BulkEditUserModal
@@ -800,6 +808,7 @@ import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
 import PlatformUsageBreakdown from '@/components/user/PlatformUsageBreakdown.vue'
 import PlatformCostCell from '@/components/user/PlatformCostCell.vue'
 import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell.vue'
+import UserCouponListDialog from '@/components/admin/user/UserCouponListDialog.vue'
 import UserRechargeBonusDialog from '@/components/admin/user/UserRechargeBonusDialog.vue'
 import UserCreateModal from '@/components/admin/user/UserCreateModal.vue'
 import UserEditModal from '@/components/admin/user/UserEditModal.vue'
@@ -870,6 +879,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'role', label: t('admin.users.columns.role'), sortable: true },
   { key: 'groups', label: t('admin.users.columns.groups'), sortable: false },
   { key: 'subscriptions', label: t('admin.users.columns.subscriptions'), sortable: false },
+  { key: 'coupons', label: t('rechargeBonus.title'), sortable: false },
   { key: 'balance', label: t('admin.users.columns.balance'), sortable: true },
   { key: 'balance_platform_quota', label: t('admin.users.columns.balancePlatformQuota'), sortable: false },
   { key: 'usage', label: t('admin.users.columns.usage'), sortable: false },
@@ -1318,6 +1328,29 @@ const pagination = reactive({
 })
 
 const showRechargeBonus = ref(false)
+const couponUser = ref<AdminUser | null>(null)
+const showResetBalances = ref(false)
+const resettingBalances = ref(false)
+let balanceResetKey = ''
+function openResetBalances() {
+  showResetBalances.value = true
+}
+async function resetNegativeBalances() {
+  if (resettingBalances.value) return
+  resettingBalances.value = true
+  showResetBalances.value = false
+  balanceResetKey ||= globalThis.crypto?.randomUUID?.() ?? `reset-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  try {
+    const result = await adminAPI.users.resetNegativeBalances(balanceResetKey)
+    balanceResetKey = ''
+    appStore.showSuccess(t('rechargeBonus.resetDone', { n: result.users, amount: result.credit }))
+    await loadUsers()
+  } catch (err) {
+    appStore.showError((err as Error).message || t('common.error'))
+  } finally {
+    resettingBalances.value = false
+  }
+}
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
 const showBulkEditModal = ref(false)

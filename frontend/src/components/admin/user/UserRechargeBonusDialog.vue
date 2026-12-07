@@ -41,7 +41,7 @@ import { adminPaymentAPI } from '@/api/admin/payment'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{ selectedIds: number[] }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; issued: [] }>()
 const { t } = useI18n()
 const app = useAppStore()
 const scope = ref(props.selectedIds.length ? 'selected' : '')
@@ -78,6 +78,7 @@ async function submit() {
     }
     const { data } = await adminPaymentAPI.issueRechargeBonus(payload, operationKey)
     app.showSuccess(t('rechargeBonus.issued', { n: data.recipients }))
+    emit('issued')
     emit('close')
   } catch (err) {
     error.value = (err as { message?: string })?.message || t('common.error')

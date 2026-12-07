@@ -7,6 +7,9 @@ import (
 )
 
 type User struct {
+	// AvailableCouponCount is populated for the admin user list.
+	AvailableCouponCount int `json:"-"`
+
 	ID             int64
 	Email          string
 	Username       string

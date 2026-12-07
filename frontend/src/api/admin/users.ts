@@ -399,7 +399,14 @@ export async function resetPlatformQuotaWindow(
   return data
 }
 
+export async function resetNegativeBalances(key: string) {
+  const { data } = await apiClient.post<{ users: number; credit: string }>('/admin/users/reset-negative-balances', {},
+    { headers: { 'Idempotency-Key': key } })
+  return data
+}
+
 export const usersAPI = {
+  resetNegativeBalances,
   list,
   getById,
   create,

@@ -40,6 +40,36 @@ func (h *PaymentHandler) IssueRechargeBonus(c *gin.Context) {
 	})
 }
 
+func (h *PaymentHandler) ListUserRechargeCoupons(c *gin.Context) {
+	userID, ok := parseIDParam(c, "user_id")
+	if !ok {
+		return
+	}
+	grants, err := h.paymentService.AdminRechargeCoupons(c.Request.Context(), userID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.Success(c, grants)
+}
+
+func (h *PaymentHandler) RevokeUserRechargeCoupon(c *gin.Context) {
+	userID, ok := parseIDParam(c, "user_id")
+	if !ok {
+		return
+	}
+	couponID, ok := parseIDParam(c, "coupon_id")
+	if !ok {
+		return
+	}
+	if err := h.paymentService.RevokeRechargeCoupon(c.Request.Context(), userID, couponID); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"revoked": true})
+}
+
 // --- Dashboard ---
 
 // GetDashboard returns payment dashboard statistics.

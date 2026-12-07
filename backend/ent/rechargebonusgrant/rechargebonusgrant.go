@@ -23,6 +23,8 @@ const (
 	FieldRemainingUses = "remaining_uses"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
+	// FieldRevokedAt holds the string denoting the revoked_at field in the database.
+	FieldRevokedAt = "revoked_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// Table holds the table name of the rechargebonusgrant in the database.
@@ -37,6 +39,7 @@ var Columns = []string{
 	FieldTotalUses,
 	FieldRemainingUses,
 	FieldExpiresAt,
+	FieldRevokedAt,
 	FieldCreatedAt,
 }
 
@@ -92,6 +95,11 @@ func ByRemainingUses(opts ...sql.OrderTermOption) OrderOption {
 // ByExpiresAt orders the results by the expires_at field.
 func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldExpiresAt, opts...).ToFunc()
+}
+
+// ByRevokedAt orders the results by the revoked_at field.
+func ByRevokedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevokedAt, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

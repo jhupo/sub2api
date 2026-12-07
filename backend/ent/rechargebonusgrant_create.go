@@ -52,6 +52,20 @@ func (_c *RechargeBonusGrantCreate) SetExpiresAt(v time.Time) *RechargeBonusGran
 	return _c
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (_c *RechargeBonusGrantCreate) SetRevokedAt(v time.Time) *RechargeBonusGrantCreate {
+	_c.mutation.SetRevokedAt(v)
+	return _c
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_c *RechargeBonusGrantCreate) SetNillableRevokedAt(v *time.Time) *RechargeBonusGrantCreate {
+	if v != nil {
+		_c.SetRevokedAt(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *RechargeBonusGrantCreate) SetCreatedAt(v time.Time) *RechargeBonusGrantCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -189,6 +203,10 @@ func (_c *RechargeBonusGrantCreate) createSpec() (*RechargeBonusGrant, *sqlgraph
 		_spec.SetField(rechargebonusgrant.FieldExpiresAt, field.TypeTime, value)
 		_node.ExpiresAt = value
 	}
+	if value, ok := _c.mutation.RevokedAt(); ok {
+		_spec.SetField(rechargebonusgrant.FieldRevokedAt, field.TypeTime, value)
+		_node.RevokedAt = &value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(rechargebonusgrant.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -260,6 +278,24 @@ func (u *RechargeBonusGrantUpsert) UpdateRemainingUses() *RechargeBonusGrantUpse
 // AddRemainingUses adds v to the "remaining_uses" field.
 func (u *RechargeBonusGrantUpsert) AddRemainingUses(v int) *RechargeBonusGrantUpsert {
 	u.Add(rechargebonusgrant.FieldRemainingUses, v)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *RechargeBonusGrantUpsert) SetRevokedAt(v time.Time) *RechargeBonusGrantUpsert {
+	u.Set(rechargebonusgrant.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *RechargeBonusGrantUpsert) UpdateRevokedAt() *RechargeBonusGrantUpsert {
+	u.SetExcluded(rechargebonusgrant.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *RechargeBonusGrantUpsert) ClearRevokedAt() *RechargeBonusGrantUpsert {
+	u.SetNull(rechargebonusgrant.FieldRevokedAt)
 	return u
 }
 
@@ -338,6 +374,27 @@ func (u *RechargeBonusGrantUpsertOne) AddRemainingUses(v int) *RechargeBonusGran
 func (u *RechargeBonusGrantUpsertOne) UpdateRemainingUses() *RechargeBonusGrantUpsertOne {
 	return u.Update(func(s *RechargeBonusGrantUpsert) {
 		s.UpdateRemainingUses()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *RechargeBonusGrantUpsertOne) SetRevokedAt(v time.Time) *RechargeBonusGrantUpsertOne {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *RechargeBonusGrantUpsertOne) UpdateRevokedAt() *RechargeBonusGrantUpsertOne {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *RechargeBonusGrantUpsertOne) ClearRevokedAt() *RechargeBonusGrantUpsertOne {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.ClearRevokedAt()
 	})
 }
 
@@ -582,6 +639,27 @@ func (u *RechargeBonusGrantUpsertBulk) AddRemainingUses(v int) *RechargeBonusGra
 func (u *RechargeBonusGrantUpsertBulk) UpdateRemainingUses() *RechargeBonusGrantUpsertBulk {
 	return u.Update(func(s *RechargeBonusGrantUpsert) {
 		s.UpdateRemainingUses()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *RechargeBonusGrantUpsertBulk) SetRevokedAt(v time.Time) *RechargeBonusGrantUpsertBulk {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *RechargeBonusGrantUpsertBulk) UpdateRevokedAt() *RechargeBonusGrantUpsertBulk {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *RechargeBonusGrantUpsertBulk) ClearRevokedAt() *RechargeBonusGrantUpsertBulk {
+	return u.Update(func(s *RechargeBonusGrantUpsert) {
+		s.ClearRevokedAt()
 	})
 }
 

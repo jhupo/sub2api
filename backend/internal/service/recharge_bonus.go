@@ -66,7 +66,7 @@ func (s *PaymentService) IssueRechargeBonus(ctx context.Context, req IssueRechar
 
 func availableRechargeCoupons(client *dbent.Client, userID int64, now time.Time) *dbent.RechargeBonusGrantQuery {
 	return client.RechargeBonusGrant.Query().Where(
-		rechargebonusgrant.UserID(userID), rechargebonusgrant.RemainingUsesGT(0), rechargebonusgrant.ExpiresAtGT(now),
+		rechargebonusgrant.UserID(userID), rechargebonusgrant.RevokedAtIsNil(), rechargebonusgrant.RemainingUsesGT(0), rechargebonusgrant.ExpiresAtGT(now),
 	).Order(dbent.Desc(rechargebonusgrant.FieldPercent), dbent.Asc(rechargebonusgrant.FieldExpiresAt), dbent.Asc(rechargebonusgrant.FieldID))
 }
 
@@ -86,23 +86,58 @@ func (s *PaymentService) AvailableRechargeBonus(ctx context.Context, userID int6
 	return availableRechargeBonus(ctx, s.entClient, userID, time.Now().UTC())
 }
 
+type AdminRechargeCoupon struct {
+	ID            int64     `json:"id"`
+	Percent       int       `json:"percent"`
+	RemainingUses int       `json:"remaining_uses"`
+	ExpiresAt     time.Time `json:"expires_at"`
+}
+
+// AdminRechargeCoupons includes exhausted grants: a pending order may still return a use.
+func (s *PaymentService) AdminRechargeCoupons(ctx context.Context, userID int64) ([]AdminRechargeCoupon, error) {
+	coupons := []AdminRechargeCoupon{}
+	err := s.entClient.RechargeBonusGrant.Query().Where(rechargebonusgrant.UserID(userID),
+		rechargebonusgrant.RevokedAtIsNil(), rechargebonusgrant.ExpiresAtGT(time.Now().UTC())).
+		Order(dbent.Desc(rechargebonusgrant.FieldRemainingUses), dbent.Asc(rechargebonusgrant.FieldExpiresAt), dbent.Asc(rechargebonusgrant.FieldID)).
+		Select(rechargebonusgrant.FieldID, rechargebonusgrant.FieldPercent, rechargebonusgrant.FieldRemainingUses, rechargebonusgrant.FieldExpiresAt).Scan(ctx, &coupons)
+	return coupons, err
+}
+
+func (s *PaymentService) RevokeRechargeCoupon(ctx context.Context, userID, couponID int64) error {
+	grant := rechargebonusgrant.And(rechargebonusgrant.ID(couponID), rechargebonusgrant.UserID(userID))
+	n, err := s.entClient.RechargeBonusGrant.Update().Where(grant, rechargebonusgrant.RevokedAtIsNil()).
+		SetRevokedAt(time.Now().UTC()).Save(ctx)
+	if err != nil || n > 0 {
+		return err
+	}
+	exists, err := s.entClient.RechargeBonusGrant.Query().Where(grant).Exist(ctx)
+	if err == nil && !exists {
+		return infraerrors.NotFound("COUPON_NOT_FOUND", "coupon not found for this user")
+	}
+	return err
+}
+
 func reserveRechargeBonus(ctx context.Context, tx *dbent.Tx, userID int64, expectedID int64, base float64) (*dbent.RechargeBonusGrant, float64, error) {
 	for {
-		grant, err := availableRechargeBonus(ctx, tx.Client(), userID, time.Now().UTC())
+		query := availableRechargeCoupons(tx.Client(), userID, time.Now().UTC())
+		if expectedID != 0 {
+			query = query.Where(rechargebonusgrant.ID(expectedID))
+		}
+		grant, err := query.First(ctx)
+		if dbent.IsNotFound(err) {
+			if expectedID != 0 {
+				return nil, 0, infraerrors.Conflict("RECHARGE_BONUS_CHANGED", "selected coupon is no longer available")
+			}
+			return nil, 0, nil
+		}
 		if err != nil {
 			return nil, 0, err
-		}
-		if expectedID > 0 && (grant == nil || grant.ID != expectedID) {
-			return nil, 0, infraerrors.Conflict("RECHARGE_BONUS_CHANGED", "recharge offer changed; refresh before purchasing")
-		}
-		if grant == nil {
-			return nil, 0, nil
 		}
 		bonus := decimal.NewFromFloat(base).Mul(decimal.NewFromInt(int64(grant.Percent))).Shift(-2).Round(2).InexactFloat64()
 		if bonus == 0 {
 			return nil, 0, nil
 		}
-		count, err := tx.RechargeBonusGrant.Update().Where(rechargebonusgrant.ID(grant.ID),
+		count, err := tx.RechargeBonusGrant.Update().Where(rechargebonusgrant.ID(grant.ID), rechargebonusgrant.RevokedAtIsNil(),
 			rechargebonusgrant.RemainingUsesGT(0), rechargebonusgrant.ExpiresAtGT(time.Now().UTC()),
 		).AddRemainingUses(-1).Save(ctx)
 		if err != nil {

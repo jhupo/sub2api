@@ -79,6 +79,11 @@ func ExpiresAt(v time.Time) predicate.RechargeBonusGrant {
 	return predicate.RechargeBonusGrant(sql.FieldEQ(FieldExpiresAt, v))
 }
 
+// RevokedAt applies equality check predicate on the "revoked_at" field. It's identical to RevokedAtEQ.
+func RevokedAt(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldEQ(FieldRevokedAt, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.RechargeBonusGrant {
 	return predicate.RechargeBonusGrant(sql.FieldEQ(FieldCreatedAt, v))
@@ -282,6 +287,56 @@ func ExpiresAtLT(v time.Time) predicate.RechargeBonusGrant {
 // ExpiresAtLTE applies the LTE predicate on the "expires_at" field.
 func ExpiresAtLTE(v time.Time) predicate.RechargeBonusGrant {
 	return predicate.RechargeBonusGrant(sql.FieldLTE(FieldExpiresAt, v))
+}
+
+// RevokedAtEQ applies the EQ predicate on the "revoked_at" field.
+func RevokedAtEQ(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldEQ(FieldRevokedAt, v))
+}
+
+// RevokedAtNEQ applies the NEQ predicate on the "revoked_at" field.
+func RevokedAtNEQ(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldNEQ(FieldRevokedAt, v))
+}
+
+// RevokedAtIn applies the In predicate on the "revoked_at" field.
+func RevokedAtIn(vs ...time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldIn(FieldRevokedAt, vs...))
+}
+
+// RevokedAtNotIn applies the NotIn predicate on the "revoked_at" field.
+func RevokedAtNotIn(vs ...time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldNotIn(FieldRevokedAt, vs...))
+}
+
+// RevokedAtGT applies the GT predicate on the "revoked_at" field.
+func RevokedAtGT(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldGT(FieldRevokedAt, v))
+}
+
+// RevokedAtGTE applies the GTE predicate on the "revoked_at" field.
+func RevokedAtGTE(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldGTE(FieldRevokedAt, v))
+}
+
+// RevokedAtLT applies the LT predicate on the "revoked_at" field.
+func RevokedAtLT(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldLT(FieldRevokedAt, v))
+}
+
+// RevokedAtLTE applies the LTE predicate on the "revoked_at" field.
+func RevokedAtLTE(v time.Time) predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldLTE(FieldRevokedAt, v))
+}
+
+// RevokedAtIsNil applies the IsNil predicate on the "revoked_at" field.
+func RevokedAtIsNil() predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldIsNull(FieldRevokedAt))
+}
+
+// RevokedAtNotNil applies the NotNil predicate on the "revoked_at" field.
+func RevokedAtNotNil() predicate.RechargeBonusGrant {
+	return predicate.RechargeBonusGrant(sql.FieldNotNull(FieldRevokedAt))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

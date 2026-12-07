@@ -85,6 +85,8 @@ func RegisterPaymentRoutes(
 	adminGroup.Use(middleware.AdminComplianceGuard(settingService))
 	{
 		adminGroup.POST("/recharge-bonuses", adminPaymentHandler.IssueRechargeBonus)
+		adminGroup.GET("/users/:user_id/recharge-coupons", adminPaymentHandler.ListUserRechargeCoupons)
+		adminGroup.DELETE("/users/:user_id/recharge-coupons/:coupon_id", adminPaymentHandler.RevokeUserRechargeCoupon)
 
 		// Dashboard
 		adminGroup.GET("/dashboard", adminPaymentHandler.GetDashboard)

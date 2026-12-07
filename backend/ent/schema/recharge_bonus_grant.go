@@ -19,6 +19,7 @@ func (RechargeBonusGrant) Fields() []ent.Field {
 		field.Int("total_uses").Positive().Immutable(),
 		field.Int("remaining_uses").NonNegative(),
 		field.Time("expires_at").Immutable().SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
+		field.Time("revoked_at").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 		field.Time("created_at").Immutable().Default(time.Now).SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 	}
 }

@@ -138,6 +138,54 @@ func TestRechargeBonusOrderLifecycle(t *testing.T) {
 	}
 }
 
+func TestChooseAndRevokeRechargeCoupon(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	s := &PaymentService{entClient: client}
+	user := client.User.Create().SetEmail("choice@example.com").SetPasswordHash("hash").SaveX(ctx)
+	other := client.User.Create().SetEmail("other@example.com").SetPasswordHash("hash").SaveX(ctx)
+	for _, percent := range []int{10, 15, 20, 25} {
+		_, err := s.IssueRechargeBonus(ctx, IssueRechargeBonusRequest{UserIDs: []int64{user.ID}, Percent: percent, Uses: 1, ExpiresAt: time.Now().Add(time.Hour)})
+		require.NoError(t, err)
+	}
+	all, err := s.ListRechargeCoupons(ctx, user.ID)
+	require.NoError(t, err)
+	require.Len(t, all, 4)
+	chosen := all[3]
+	req := CreateOrderRequest{UserID: user.ID, Amount: 100, OrderType: payment.OrderTypeBalance, ExpectedRechargeBonusID: chosen.ID}
+	create := func() (*dbent.PaymentOrder, error) {
+		return s.createOrderInTx(ctx, req, &User{ID: req.UserID}, nil, &PaymentConfig{}, 200, 100, 0, 100, nil)
+	}
+	req.UserID = other.ID
+	_, err = create()
+	require.Equal(t, "RECHARGE_BONUS_CHANGED", infraerrors.Reason(err))
+	req.UserID = user.ID
+	order, err := create()
+	require.NoError(t, err)
+	adminBefore, err := s.AdminRechargeCoupons(ctx, user.ID)
+	require.NoError(t, err)
+	require.Len(t, adminBefore, 4)
+	require.Equal(t, 0, adminBefore[3].RemainingUses)
+	require.Equal(t, chosen.ID, *order.RechargeBonusGrantID)
+	require.Equal(t, 220.0, order.Amount)
+	require.Equal(t, "COUPON_NOT_FOUND", infraerrors.Reason(s.RevokeRechargeCoupon(ctx, other.ID, chosen.ID)))
+	require.NoError(t, s.RevokeRechargeCoupon(ctx, user.ID, chosen.ID))
+	require.NoError(t, s.RevokeRechargeCoupon(ctx, user.ID, chosen.ID))
+	require.Equal(t, 220.0, client.PaymentOrder.GetX(ctx, order.ID).Amount)
+	_, err = s.cancelCore(ctx, order, OrderStatusCancelled, "system", "test")
+	require.NoError(t, err)
+	require.Equal(t, 1, client.RechargeBonusGrant.GetX(ctx, chosen.ID).RemainingUses)
+	adminCoupons, err := s.AdminRechargeCoupons(ctx, user.ID)
+	require.NoError(t, err)
+	require.Len(t, adminCoupons, 3)
+	_, err = create()
+	require.Equal(t, "RECHARGE_BONUS_CHANGED", infraerrors.Reason(err))
+	req.ExpectedRechargeBonusID = 0
+	fallback, err := create()
+	require.NoError(t, err)
+	require.Equal(t, all[0].ID, *fallback.RechargeBonusGrantID)
+}
+
 func TestPaidRechargeWithoutCouponPreservesLastUse(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)

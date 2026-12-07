@@ -40814,6 +40814,7 @@ type RechargeBonusGrantMutation struct {
 	remaining_uses    *int
 	addremaining_uses *int
 	expires_at        *time.Time
+	revoked_at        *time.Time
 	created_at        *time.Time
 	clearedFields     map[string]struct{}
 	done              bool
@@ -41179,6 +41180,55 @@ func (m *RechargeBonusGrantMutation) ResetExpiresAt() {
 	m.expires_at = nil
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (m *RechargeBonusGrantMutation) SetRevokedAt(t time.Time) {
+	m.revoked_at = &t
+}
+
+// RevokedAt returns the value of the "revoked_at" field in the mutation.
+func (m *RechargeBonusGrantMutation) RevokedAt() (r time.Time, exists bool) {
+	v := m.revoked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevokedAt returns the old "revoked_at" field's value of the RechargeBonusGrant entity.
+// If the RechargeBonusGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeBonusGrantMutation) OldRevokedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevokedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevokedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevokedAt: %w", err)
+	}
+	return oldValue.RevokedAt, nil
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (m *RechargeBonusGrantMutation) ClearRevokedAt() {
+	m.revoked_at = nil
+	m.clearedFields[rechargebonusgrant.FieldRevokedAt] = struct{}{}
+}
+
+// RevokedAtCleared returns if the "revoked_at" field was cleared in this mutation.
+func (m *RechargeBonusGrantMutation) RevokedAtCleared() bool {
+	_, ok := m.clearedFields[rechargebonusgrant.FieldRevokedAt]
+	return ok
+}
+
+// ResetRevokedAt resets all changes to the "revoked_at" field.
+func (m *RechargeBonusGrantMutation) ResetRevokedAt() {
+	m.revoked_at = nil
+	delete(m.clearedFields, rechargebonusgrant.FieldRevokedAt)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *RechargeBonusGrantMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -41249,7 +41299,7 @@ func (m *RechargeBonusGrantMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RechargeBonusGrantMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.user_id != nil {
 		fields = append(fields, rechargebonusgrant.FieldUserID)
 	}
@@ -41264,6 +41314,9 @@ func (m *RechargeBonusGrantMutation) Fields() []string {
 	}
 	if m.expires_at != nil {
 		fields = append(fields, rechargebonusgrant.FieldExpiresAt)
+	}
+	if m.revoked_at != nil {
+		fields = append(fields, rechargebonusgrant.FieldRevokedAt)
 	}
 	if m.created_at != nil {
 		fields = append(fields, rechargebonusgrant.FieldCreatedAt)
@@ -41286,6 +41339,8 @@ func (m *RechargeBonusGrantMutation) Field(name string) (ent.Value, bool) {
 		return m.RemainingUses()
 	case rechargebonusgrant.FieldExpiresAt:
 		return m.ExpiresAt()
+	case rechargebonusgrant.FieldRevokedAt:
+		return m.RevokedAt()
 	case rechargebonusgrant.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -41307,6 +41362,8 @@ func (m *RechargeBonusGrantMutation) OldField(ctx context.Context, name string) 
 		return m.OldRemainingUses(ctx)
 	case rechargebonusgrant.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
+	case rechargebonusgrant.FieldRevokedAt:
+		return m.OldRevokedAt(ctx)
 	case rechargebonusgrant.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -41352,6 +41409,13 @@ func (m *RechargeBonusGrantMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExpiresAt(v)
+		return nil
+	case rechargebonusgrant.FieldRevokedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevokedAt(v)
 		return nil
 	case rechargebonusgrant.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -41440,7 +41504,11 @@ func (m *RechargeBonusGrantMutation) AddField(name string, value ent.Value) erro
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *RechargeBonusGrantMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(rechargebonusgrant.FieldRevokedAt) {
+		fields = append(fields, rechargebonusgrant.FieldRevokedAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -41453,6 +41521,11 @@ func (m *RechargeBonusGrantMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *RechargeBonusGrantMutation) ClearField(name string) error {
+	switch name {
+	case rechargebonusgrant.FieldRevokedAt:
+		m.ClearRevokedAt()
+		return nil
+	}
 	return fmt.Errorf("unknown RechargeBonusGrant nullable field %s", name)
 }
 
@@ -41474,6 +41547,9 @@ func (m *RechargeBonusGrantMutation) ResetField(name string) error {
 		return nil
 	case rechargebonusgrant.FieldExpiresAt:
 		m.ResetExpiresAt()
+		return nil
+	case rechargebonusgrant.FieldRevokedAt:
+		m.ResetRevokedAt()
 		return nil
 	case rechargebonusgrant.FieldCreatedAt:
 		m.ResetCreatedAt()

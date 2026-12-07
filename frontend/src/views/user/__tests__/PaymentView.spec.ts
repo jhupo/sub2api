@@ -355,6 +355,28 @@ describe('PaymentView purchase tabs', () => {
     wrapper.unmount()
   })
 
+  it('uses the explicitly selected coupon for the quote and the order', async () => {
+    const expires_at = new Date(Date.now() + 3600000).toISOString()
+    const wrapper = await mountSubscriptionPlanList(0, {
+      query: {},
+      checkout: { balance_recharge_multiplier: 2, recharge_coupons: [25, 20, 15, 10].map((percent, id) => ({
+        id: id + 50, percent, remaining_uses: 1, expires_at
+      })) },
+    })
+    const radios = wrapper.findAll<HTMLInputElement>('input[name=recharge-coupon]')
+    expect(radios).toHaveLength(4)
+    expect(radios[0].element.checked).toBe(true)
+    await radios[3].setValue()
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    expect(wrapper.text()).toContain('$220.00')
+    createOrder.mockRejectedValueOnce(new Error('test gateway'))
+    await wrapper.findAll('button').find(b => b.text().includes('payment.createOrder'))!.trigger('click')
+    await flushPromises()
+    expect(createOrder.mock.calls[0][0]).toMatchObject({expected_recharge_bonus_id: 53, amount: 100})
+    wrapper.unmount()
+  })
+
   it('keeps a balance coupon out of subscription checkout', async () => {
     const wrapper = await mountSubscriptionConfirm({
       checkout: { recharge_coupons: [{ id: 41, percent: 15, remaining_uses: 3, expires_at: '2099-01-01T00:00:00Z' }] },

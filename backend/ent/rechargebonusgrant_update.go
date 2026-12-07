@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -45,6 +46,26 @@ func (_u *RechargeBonusGrantUpdate) SetNillableRemainingUses(v *int) *RechargeBo
 // AddRemainingUses adds value to the "remaining_uses" field.
 func (_u *RechargeBonusGrantUpdate) AddRemainingUses(v int) *RechargeBonusGrantUpdate {
 	_u.mutation.AddRemainingUses(v)
+	return _u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (_u *RechargeBonusGrantUpdate) SetRevokedAt(v time.Time) *RechargeBonusGrantUpdate {
+	_u.mutation.SetRevokedAt(v)
+	return _u
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_u *RechargeBonusGrantUpdate) SetNillableRevokedAt(v *time.Time) *RechargeBonusGrantUpdate {
+	if v != nil {
+		_u.SetRevokedAt(*v)
+	}
+	return _u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (_u *RechargeBonusGrantUpdate) ClearRevokedAt() *RechargeBonusGrantUpdate {
+	_u.mutation.ClearRevokedAt()
 	return _u
 }
 
@@ -108,6 +129,12 @@ func (_u *RechargeBonusGrantUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.AddedRemainingUses(); ok {
 		_spec.AddField(rechargebonusgrant.FieldRemainingUses, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.RevokedAt(); ok {
+		_spec.SetField(rechargebonusgrant.FieldRevokedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RevokedAtCleared() {
+		_spec.ClearField(rechargebonusgrant.FieldRevokedAt, field.TypeTime)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{rechargebonusgrant.Label}
@@ -146,6 +173,26 @@ func (_u *RechargeBonusGrantUpdateOne) SetNillableRemainingUses(v *int) *Recharg
 // AddRemainingUses adds value to the "remaining_uses" field.
 func (_u *RechargeBonusGrantUpdateOne) AddRemainingUses(v int) *RechargeBonusGrantUpdateOne {
 	_u.mutation.AddRemainingUses(v)
+	return _u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (_u *RechargeBonusGrantUpdateOne) SetRevokedAt(v time.Time) *RechargeBonusGrantUpdateOne {
+	_u.mutation.SetRevokedAt(v)
+	return _u
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_u *RechargeBonusGrantUpdateOne) SetNillableRevokedAt(v *time.Time) *RechargeBonusGrantUpdateOne {
+	if v != nil {
+		_u.SetRevokedAt(*v)
+	}
+	return _u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (_u *RechargeBonusGrantUpdateOne) ClearRevokedAt() *RechargeBonusGrantUpdateOne {
+	_u.mutation.ClearRevokedAt()
 	return _u
 }
 
@@ -238,6 +285,12 @@ func (_u *RechargeBonusGrantUpdateOne) sqlSave(ctx context.Context) (_node *Rech
 	}
 	if value, ok := _u.mutation.AddedRemainingUses(); ok {
 		_spec.AddField(rechargebonusgrant.FieldRemainingUses, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.RevokedAt(); ok {
+		_spec.SetField(rechargebonusgrant.FieldRevokedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RevokedAtCleared() {
+		_spec.ClearField(rechargebonusgrant.FieldRevokedAt, field.TypeTime)
 	}
 	_node = &RechargeBonusGrant{config: _u.config}
 	_spec.Assign = _node.assignValues

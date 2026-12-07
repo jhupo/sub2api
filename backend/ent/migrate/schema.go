@@ -1534,6 +1534,7 @@ var (
 		{Name: "total_uses", Type: field.TypeInt},
 		{Name: "remaining_uses", Type: field.TypeInt},
 		{Name: "expires_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 	}
 	// RechargeBonusGrantsTable holds the schema information for the "recharge_bonus_grants" table.

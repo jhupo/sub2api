@@ -21,6 +21,7 @@ import (
 
 // UserWithConcurrency wraps AdminUser with current concurrency info
 type UserWithConcurrency struct {
+	AvailableCouponCount int `json:"available_coupon_count"`
 	dto.AdminUser
 	CurrentConcurrency int `json:"current_concurrency"`
 }
@@ -174,7 +175,8 @@ func (h *UserHandler) List(c *gin.Context) {
 	out := make([]UserWithConcurrency, len(users))
 	for i := range users {
 		out[i] = UserWithConcurrency{
-			AdminUser: *dto.UserFromServiceAdmin(&users[i]),
+			AdminUser:            *dto.UserFromServiceAdmin(&users[i]),
+			AvailableCouponCount: users[i].AvailableCouponCount,
 		}
 		if info := loadInfo[users[i].ID]; info != nil {
 			out[i].CurrentConcurrency = info.CurrentConcurrency
@@ -413,6 +415,12 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 			return nil, execErr
 		}
 		return dto.UserFromServiceAdmin(user), nil
+	})
+}
+
+func (h *UserHandler) ResetNegativeBalances(c *gin.Context) {
+	executeAdminIdempotentJSON(c, "admin.users.balance.reset_negative", struct{}{}, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		return h.adminService.ResetNegativeBalances(ctx)
 	})
 }
 
