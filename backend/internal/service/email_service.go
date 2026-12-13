@@ -192,6 +192,10 @@ func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) 
 	return s.SendEmailWithConfig(config, to, subject, body)
 }
 
+// The server can receive the message even if its final DATA acknowledgement
+// never reaches us. Distinguish this case from errors before submission.
+var errSMTPDataClose = errors.New("close writer")
+
 const smtpDialTimeout = 10 * time.Second
 const smtpIOTimeout = 20 * time.Second
 
@@ -226,7 +230,7 @@ func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body
 		return fmt.Errorf("write msg: %w", err)
 	}
 	if err = w.Close(); err != nil {
-		return fmt.Errorf("close writer: %w", err)
+		return fmt.Errorf("%w: %w", errSMTPDataClose, err)
 	}
 	// Email is sent successfully after w.Close(), ignore Quit errors
 	// Some SMTP servers return non-standard responses on QUIT

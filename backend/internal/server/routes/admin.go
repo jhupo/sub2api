@@ -433,6 +433,12 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 func registerAnnouncementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	announcements := admin.Group("/announcements")
 	{
+		announcements.POST("/mail/preview", h.Admin.Announcement.PreviewMail)
+		announcements.POST("/mail/review", h.Admin.Announcement.ReviewMail)
+		announcements.POST("/mail/test", h.Admin.Announcement.TestMail)
+		announcements.POST("/mail/jobs", h.Admin.Announcement.CreateMail)
+		announcements.GET("/mail/jobs", h.Admin.Announcement.ListMail)
+		announcements.POST("/mail/jobs/:id/:action", h.Admin.Announcement.ControlMail)
 		announcements.GET("", h.Admin.Announcement.List)
 		announcements.POST("", h.Admin.Announcement.Create)
 		announcements.GET("/:id", h.Admin.Announcement.GetByID)

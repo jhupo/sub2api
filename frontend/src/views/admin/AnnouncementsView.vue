@@ -30,6 +30,14 @@
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
+            <button class="btn btn-secondary" @click="mailJobs = true">
+              <Icon name="clock" size="md" class="mr-1" />
+              {{ t('announcementMail.jobs') }}
+            </button>
+            <button class="btn btn-secondary" @click="openMail(null)">
+              <Icon name="mail" size="md" class="mr-1" />
+              {{ t('announcementMail.compose') }}
+            </button>
             <button @click="openCreateDialog" class="btn btn-primary">
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.announcements.createAnnouncement') }}
@@ -122,6 +130,15 @@
                 <Icon name="eye" size="sm" />
               </button>
               <button
+                v-if="row.status === 'active'"
+                @click="openMail(row, true)"
+                class="rounded-lg p-1.5 text-gray-500 hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-900/20"
+                :title="t('announcementMail.linked')"
+                :aria-label="t('announcementMail.linked')"
+              >
+                <Icon name="mail" size="sm" />
+              </button>
+              <button
                 @click="openReadStatus(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
                 :title="t('admin.announcements.readStatus')"
@@ -167,6 +184,13 @@
         />
       </template>
     </TablePageLayout>
+
+    <AnnouncementMailDialog
+      v-if="mailOpen" :source="mailSource" :default-unread="mailUnread"
+      @close="mailOpen = false"
+      @created="mailOpen = false; mailJobs = true"
+    />
+    <AnnouncementMailJobs v-if="mailJobs" @close="mailJobs = false" />
 
     <!-- Create/Edit Dialog -->
     <BaseDialog
@@ -218,10 +242,14 @@
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
+        <div class="flex flex-wrap justify-end gap-3">
           <button type="button" @click="closeEdit" class="btn btn-secondary">
             {{ t('common.cancel') }}
           </button>
+          <button
+            v-if="form.status === 'active'" type="submit" form="announcement-form"
+            value="mail" :disabled="saving" class="btn btn-secondary"
+          >{{ t('announcementMail.saveThen') }}</button>
           <button type="submit" form="announcement-form" :disabled="saving" class="btn btn-primary">
             {{ saving ? t('common.saving') : t('common.save') }}
           </button>
@@ -277,12 +305,24 @@ import Select from '@/components/common/Select.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 
+import AnnouncementMailDialog from '@/components/admin/announcements/AnnouncementMailDialog.vue'
+import AnnouncementMailJobs from '@/components/admin/announcements/AnnouncementMailJobs.vue'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+
+const mailOpen = ref(false)
+const mailJobs = ref(false)
+const mailSource = ref<Announcement | null>(null)
+const mailUnread = ref(false)
+function openMail(source: Announcement | null, unread = false) {
+  mailSource.value = source
+  mailUnread.value = unread
+  mailOpen.value = true
+}
 
 const announcements = ref<Announcement[]>([])
 const loading = ref(false)
@@ -534,7 +574,8 @@ function buildUpdatePayload(original: Announcement) {
   return payload
 }
 
-async function handleSave() {
+async function handleSave(event: SubmitEvent) {
+  const withMail = (event.submitter as HTMLButtonElement | null)?.value === 'mail'
   // Frontend validation for targeting (to avoid ANNOUNCEMENT_INVALID_TARGET)
   const anyOf = form.targeting?.any_of ?? []
   if (anyOf.length > 50) {
@@ -555,21 +596,13 @@ async function handleSave() {
 
   saving.value = true
   try {
-    if (!editingAnnouncement.value) {
-      const payload = buildCreatePayload()
-      await adminAPI.announcements.create(payload)
-      appStore.showSuccess(t('common.success'))
-      showEditDialog.value = false
-      await loadAnnouncements()
-      return
-    }
-
     const original = editingAnnouncement.value
-    const payload = buildUpdatePayload(original)
-    await adminAPI.announcements.update(original.id, payload)
+    const saved = original
+      ? await adminAPI.announcements.update(original.id, buildUpdatePayload(original))
+      : await adminAPI.announcements.create(buildCreatePayload())
     appStore.showSuccess(t('common.success'))
-    showEditDialog.value = false
-    editingAnnouncement.value = null
+    closeEdit()
+    if (withMail) openMail(saved, !!original)
     await loadAnnouncements()
   } catch (error: any) {
     console.error('Failed to save announcement:', error)

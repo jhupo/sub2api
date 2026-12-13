@@ -108,6 +108,7 @@ func provideCleanup(
 	batchImageWorker *service.BatchImageWorkerRuntime,
 	pricing *service.PricingService,
 	emailQueue *service.EmailQueueService,
+	announcementMail *service.AnnouncementMailService,
 	billingCache *service.BillingCacheService,
 	usageRecordWorkerPool *service.UsageRecordWorkerPool,
 	balancePreauthorizationRecoveryWorker *service.BalancePreauthorizationRecoveryWorker,
@@ -279,6 +280,10 @@ func provideCleanup(
 			}},
 			{"PricingService", func() error {
 				pricing.Stop()
+				return nil
+			}},
+			{"AnnouncementMailService", func() error {
+				announcementMail.Stop()
 				return nil
 			}},
 			{"EmailQueueService", func() error {

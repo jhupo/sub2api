@@ -96,6 +96,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // batchImageWorker
 		pricingSvc,
 		emailQueueSvc,
+		nil, // announcementMail
 		billingCacheSvc,
 		&service.UsageRecordWorkerPool{},
 		nil, // balancePreauthorizationRecoveryWorker

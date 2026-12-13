@@ -16,12 +16,14 @@ import (
 
 // AnnouncementHandler handles admin announcement management
 type AnnouncementHandler struct {
+	mail                *service.AnnouncementMailService
 	announcementService *service.AnnouncementService
 }
 
 // NewAnnouncementHandler creates a new admin announcement handler
-func NewAnnouncementHandler(announcementService *service.AnnouncementService) *AnnouncementHandler {
+func NewAnnouncementHandler(announcementService *service.AnnouncementService, mail *service.AnnouncementMailService) *AnnouncementHandler {
 	return &AnnouncementHandler{
+		mail:                mail,
 		announcementService: announcementService,
 	}
 }
