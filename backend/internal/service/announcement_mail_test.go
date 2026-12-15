@@ -82,6 +82,7 @@ func TestAnnouncementMailPostgres(t *testing.T) {
 	migration, err := os.ReadFile("../../migrations/252_announcement_mail.sql")
 	require.NoError(t, err)
 	exec(strings.ReplaceAll(string(migration), "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE"))
+	applyMailPacingMigration(t, db)
 	srv, port := startFakeSMTPServer(t, false, false)
 	s := testAnnouncementMailer(db, port)
 	req := AnnouncementMailRequest{AnnouncementMailContent: AnnouncementMailContent{Subject: "Notice", Body: "Hello {{username}}"}, PerMinute: 30}
@@ -190,4 +191,14 @@ func TestAnnouncementMailPostgres(t *testing.T) {
 	require.Equal(t, 1, job().Skipped)
 	require.Equal(t, "completed", job().Status)
 	require.Equal(t, int64(2), srv.conns.Load())
+}
+
+func applyMailPacingMigration(t *testing.T, db *sql.DB) {
+	t.Helper()
+	for _, file := range []string{"253_announcement_mail_pacing", "255_coupon_mail_pacing"} {
+		migration, err := os.ReadFile("../../migrations/" + file + ".sql")
+		require.NoError(t, err)
+		_, err = db.Exec(strings.ReplaceAll(string(migration), "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE"))
+		require.NoError(t, err)
+	}
 }

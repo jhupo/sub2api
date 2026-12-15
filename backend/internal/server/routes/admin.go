@@ -438,6 +438,7 @@ func registerAnnouncementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		announcements.POST("/mail/test", h.Admin.Announcement.TestMail)
 		announcements.POST("/mail/jobs", h.Admin.Announcement.CreateMail)
 		announcements.GET("/mail/jobs", h.Admin.Announcement.ListMail)
+		announcements.GET("/mail/jobs/:id/recipients", h.Admin.Announcement.ListMailRecipients)
 		announcements.POST("/mail/jobs/:id/:action", h.Admin.Announcement.ControlMail)
 		announcements.GET("", h.Admin.Announcement.List)
 		announcements.POST("", h.Admin.Announcement.Create)
@@ -564,6 +565,8 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	adminSettings := admin.Group("/settings")
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
+		adminSettings.GET("/recharge-coupon-policy", h.Admin.Announcement.CouponPolicy)
+		adminSettings.PUT("/recharge-coupon-policy", h.Admin.Announcement.UpdateCouponPolicy)
 		adminSettings.GET("/beginner-guide", h.Admin.Setting.GetBeginnerGuide)
 		adminSettings.PUT("/beginner-guide/draft", h.Admin.Setting.SaveBeginnerGuideDraft)
 		adminSettings.POST("/beginner-guide/publish", h.Admin.Setting.PublishBeginnerGuide)

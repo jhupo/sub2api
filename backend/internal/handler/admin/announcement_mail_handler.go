@@ -83,8 +83,56 @@ func (h *AnnouncementHandler) ControlMail(c *gin.Context) {
 		response.BadRequest(c, "Invalid mail job ID")
 		return
 	}
-	err = h.mail.Control(c.Request.Context(), id, c.Param("action"))
+	var pace *service.MailPacing
+	if c.Request.ContentLength != 0 {
+		var req struct {
+			Pacing *service.MailPacing `json:"pacing"`
+		}
+		if c.ShouldBindJSON(&req) != nil {
+			response.BadRequest(c, "Invalid pacing")
+			return
+		}
+		pace = req.Pacing
+	}
+	err = h.mail.ControlWithPacing(c.Request.Context(), id, c.Param("action"), pace)
 	if !response.ErrorFrom(c, err) {
 		response.Success(c, gin.H{"id": id})
+	}
+}
+
+func (h *AnnouncementHandler) ListMailRecipients(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid mail job ID")
+		return
+	}
+	page, size := response.ParsePagination(c)
+	items, total, err := h.mail.MailRecipients(c.Request.Context(), id, c.Query("status"), page, size)
+	if !response.ErrorFrom(c, err) {
+		response.Paginated(c, items, total, page, size)
+	}
+}
+
+func (h *AnnouncementHandler) CouponPolicy(c *gin.Context) {
+	p, err := h.mail.CouponPolicy(c.Request.Context())
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, p)
+	}
+}
+
+func (h *AnnouncementHandler) UpdateCouponPolicy(c *gin.Context) {
+	actor, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not found in context")
+		return
+	}
+	var req service.RechargeCouponPolicy
+	if c.ShouldBindJSON(&req) != nil {
+		response.BadRequest(c, "Invalid coupon policy")
+		return
+	}
+	err := h.mail.SaveCouponPolicy(c.Request.Context(), req, actor.UserID)
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, req)
 	}
 }

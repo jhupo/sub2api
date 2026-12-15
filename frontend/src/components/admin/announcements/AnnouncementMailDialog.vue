@@ -16,7 +16,7 @@
         </div>
         <p class="break-words text-lg font-semibold">{{ review.subject }}</p>
         <p>{{ request.scheduled_at ? formatDateTime(request.scheduled_at) + ' · ' + zone : label('now') }}</p>
-        <p>{{ label('speed', { n: request.per_minute }) }}</p>
+        <p>{{ customPace ? describePace(pace, t) : label('speed', { n: request.per_minute }) }}</p>
         <p class="input-hint">{{ label('snapshot') }}</p>
         <p v-if="!review.smtp_ready" class="notice">
           {{ label('missing') }}
@@ -95,10 +95,18 @@
               </select>
             </label>
             <label>
-              <span class="input-label">{{ label('limit') }} (1–120)</span>
-              <input v-model.number="rate" type="number" min="1" max="120" step="1" required class="input" />
+              <span class="input-label">{{ label('mode') }}</span>
+              <select v-model="customPace" class="input">
+                <option :value="true">{{ label('custom') }}</option>
+                <option :value="false">{{ label('limit') }}</option>
+              </select>
             </label>
           </div>
+          <MailPacingFields v-if="customPace" v-model="pace" />
+          <label v-else class="block">
+            <span class="input-label">{{ label('limit') }} (1–120)</span>
+            <input v-model.number="rate" type="number" min="1" max="120" step="1" required class="input" />
+          </label>
           <div v-if="timed">
             <input v-model="when" required type="datetime-local" class="input" :aria-label="label('later')" />
             <p class="input-hint">{{ label('zone', { zone }) }}</p>
@@ -151,6 +159,8 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { announcementMail, mailAudiences, type MailAudience, type MailContent, type MailPreview, type MailReview, type MailRequest } from '@/api/admin/announcementMail'
+import MailPacingFields from './MailPacingFields.vue'
+import { describePace, defaultPace, emptyPace } from './mailPacing'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores/app'
@@ -222,13 +232,16 @@ const message = computed<MailContent>(() => ({
   ...content, new_url: needs('new_url') ? content.new_url : '', api_url: needs('api_url') ? content.api_url : ''
 }))
 const rate = ref(30)
+const customPace = ref(true)
+const pace = ref(defaultPace())
 const start = props.source?.starts_at ? new Date(props.source.starts_at).getTime() : 0
 const timed = ref(start > Date.now())
 const when = ref(timed.value ? formatDateTimeLocalInput(Math.ceil(start / 60000) * 60) : '')
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const request = computed<MailRequest>(() => ({
   ...message.value, audience: audience.value, user_ids: audience.value === 'selected' ? selected.value.map(u => u.id) : undefined,
-  announcement_id: props.source?.id, unread_only: !!props.source && unread.value, per_minute: rate.value,
+  announcement_id: props.source?.id, unread_only: !!props.source && unread.value, per_minute: customPace.value ? 60 : rate.value,
+  ...(customPace.value ? pace.value : emptyPace()),
   scheduled_at: timed.value && when.value ? new Date(when.value).toISOString() : undefined
 }))
 const busy = ref('')

@@ -22,7 +22,19 @@ type AnnouncementMailService struct {
 	wake     chan struct{}
 }
 
+type MailPacing struct {
+	IntervalSeconds   int `json:"interval_seconds"`
+	BatchSize         int `json:"batch_size"`
+	BatchPauseSeconds int `json:"batch_pause_seconds"`
+}
+
+func (p MailPacing) valid() bool {
+	return p.IntervalSeconds >= 0 && p.IntervalSeconds <= 86400 && p.BatchSize >= 0 && p.BatchSize <= 10000 &&
+		p.BatchPauseSeconds >= 0 && p.BatchPauseSeconds <= 604800 && (p.BatchSize == 0) == (p.BatchPauseSeconds == 0)
+}
+
 type AnnouncementMailRequest struct {
+	MailPacing
 	AnnouncementMailContent
 	Audience       string     `json:"audience"`
 	UserIDs        []int64    `json:"user_ids,omitempty"`
@@ -41,6 +53,7 @@ type AnnouncementMailReview struct {
 }
 
 type mailSnapshot struct {
+	CouponEvent string `json:"coupon_event,omitempty"`
 	AnnouncementMailRequest
 	Site           string `json:"site"`
 	DisplaySubject string `json:"display_subject"`
@@ -60,7 +73,7 @@ func (s *AnnouncementMailService) prepared(ctx context.Context, req Announcement
 	}
 	review.AnnouncementMailPreview = preview
 	snapshot.DisplaySubject = req.subjectFor(snapshot.Site, "{{username}}")
-	if req.PerMinute < 1 || req.PerMinute > 120 || (req.ScheduledAt != nil && !req.ScheduledAt.After(time.Now())) {
+	if !req.MailPacing.valid() || req.PerMinute < 1 || req.PerMinute > 120 || (req.ScheduledAt != nil && !req.ScheduledAt.After(time.Now())) {
 		return snapshot, review, errMailSchedule
 	}
 	if req.AnnouncementID < 0 || (req.UnreadOnly && req.AnnouncementID == 0) || len(req.UserIDs) > 1000 || (req.Audience == "selected") != (len(req.UserIDs) > 0) {

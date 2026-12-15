@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/textproto"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -16,7 +17,13 @@ import (
 func NewAnnouncementMailService(db *sql.DB, email *EmailService, settings *SettingService) *AnnouncementMailService {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &AnnouncementMailService{db: db, email: email, settings: settings, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1)}
-	go s.run(ctx)
+	go func() {
+		defer close(s.done)
+		var wg sync.WaitGroup
+		wg.Go(func() { s.run(ctx) })
+		wg.Go(func() { s.runCouponPolicy(ctx) })
+		wg.Wait()
+	}()
 	return s
 }
 
@@ -36,7 +43,6 @@ func (s *AnnouncementMailService) notify() {
 }
 
 func (s *AnnouncementMailService) run(ctx context.Context) {
-	defer close(s.done)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -61,6 +67,7 @@ func (s *AnnouncementMailService) run(ctx context.Context) {
 type mailDelivery struct {
 	jobID, userID int64
 	hash          string
+	couponID      sql.NullInt64
 	attempts      int
 	lease         time.Time
 	snapshot      mailSnapshot
@@ -79,7 +86,9 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 	var expired sql.NullInt64
 	var lease sql.NullTime
 	err = tx.QueryRowContext(ctx, `SELECT id,message,in_flight,lease_until FROM announcement_mail_jobs
-  WHERE (status='running' AND in_flight IS NULL AND next_send_at<=NOW()) OR lease_until<=NOW()
+  WHERE (status='running' AND in_flight IS NULL AND next_send_at<=NOW()
+    AND (message->>'coupon_event' IS NULL OR (SELECT next_send_at<=NOW() FROM recharge_coupon_mail_pacing WHERE id=1)))
+    OR lease_until<=NOW()
   ORDER BY next_send_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&d.jobID, &raw, &expired, &lease)
 	if err != nil {
 		return nil, err
@@ -96,9 +105,9 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 		return nil, err
 	}
 	var ready bool
-	err = tx.QueryRowContext(ctx, `SELECT user_id,email_hash,attempts+1,next_attempt<=NOW()
+	err = tx.QueryRowContext(ctx, `SELECT user_id,email_hash,coupon_id,attempts+1,next_attempt<=NOW()
    FROM announcement_mail_recipients WHERE job_id=$1 AND status='pending'
-   ORDER BY next_attempt,user_id LIMIT 1`, d.jobID).Scan(&d.userID, &d.hash, &d.attempts, &ready)
+   ORDER BY next_attempt,user_id LIMIT 1`, d.jobID).Scan(&d.userID, &d.hash, &d.couponID, &d.attempts, &ready)
 	if err != nil {
 		return nil, err
 	}
@@ -110,10 +119,30 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 		}
 		return nil, tx.Commit()
 	}
+	// Multiple coupon jobs can be ready together. Lock and recheck the shared
+	// clock before claiming, so splitting a mailing never multiplies its rate.
+	var sharedCount sql.NullInt64
+	if d.snapshot.CouponEvent != "" {
+		err = tx.QueryRowContext(ctx, `SELECT batch_count FROM recharge_coupon_mail_pacing
+          WHERE id=1 AND next_send_at<=NOW() FOR UPDATE`).Scan(&sharedCount)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var next time.Time
+	var count int
 	err = tx.QueryRowContext(ctx, `UPDATE announcement_mail_jobs SET in_flight=$2,lease_until=NOW()+INTERVAL '3 minutes',
-  next_send_at=NOW()+INTERVAL '1 minute'/per_minute WHERE id=$1 RETURNING lease_until`, d.jobID, d.userID).Scan(&d.lease)
+  batch_count=CASE WHEN $3=0 OR COALESCE($6,batch_count)+1 >= $3 THEN 0 ELSE COALESCE($6,batch_count)+1 END,
+  next_send_at=NOW()+GREATEST(INTERVAL '1 minute'/per_minute, $4 * INTERVAL '1 second',
+     CASE WHEN $3>0 AND COALESCE($6,batch_count)+1 >= $3 THEN $5 * INTERVAL '1 second' ELSE INTERVAL '0' END)
+  WHERE id=$1 RETURNING lease_until,next_send_at,batch_count`, d.jobID, d.userID, d.snapshot.BatchSize, d.snapshot.IntervalSeconds, d.snapshot.BatchPauseSeconds, sharedCount).Scan(&d.lease, &next, &count)
 	if err != nil {
 		return nil, err
+	}
+	if sharedCount.Valid {
+		if _, err = tx.ExecContext(ctx, `UPDATE recharge_coupon_mail_pacing SET next_send_at=$1,batch_count=$2 WHERE id=1`, next, count); err != nil {
+			return nil, err
+		}
 	}
 	return d, tx.Commit()
 }
@@ -178,6 +207,16 @@ func (s *AnnouncementMailService) deliver(ctx context.Context, d *mailDelivery) 
 	if err != nil {
 		return d.failure("lookup")
 	}
+	if m.CouponEvent != "" {
+		content, eligible, err := s.couponMessage(ctx, d)
+		if err != nil {
+			return d.failure("lookup")
+		}
+		if !eligible {
+			return "skipped", ""
+		}
+		m.AnnouncementMailContent = content
+	}
 	preview, err := m.render(m.Site, user)
 	if err != nil {
 		return "failed", "content"
@@ -211,7 +250,7 @@ func (s *AnnouncementMailService) step(ctx context.Context) (time.Duration, erro
 	d, err := s.claim(claimCtx)
 	if errors.Is(err, sql.ErrNoRows) {
 		var delay float64
-		err = s.db.QueryRowContext(claimCtx, `SELECT COALESCE(EXTRACT(EPOCH FROM min(next_send_at)-NOW()),5)
+		err = s.db.QueryRowContext(claimCtx, `SELECT COALESCE(EXTRACT(EPOCH FROM min(`+mailNextAttemptSQL+`)-NOW()),5)
    FROM announcement_mail_jobs WHERE status='running' AND in_flight IS NULL`).Scan(&delay)
 		if delay < 0.05 {
 			delay = 0.05

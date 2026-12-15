@@ -113,6 +113,13 @@ const stateSettings = vi.hoisted(() => ({
   })),
   save: vi.fn().mockImplementation(async (payload) => payload),
 }));
+vi.mock("@/api/admin/rechargeCouponPolicy", () => ({
+  couponPolicy: { get: vi.fn().mockResolvedValue({
+    signup_enabled: false, signup_percent: 10, signup_days: 7,
+    inactive_enabled: false, inactive_percent: 15, inactive_days: 30, inactive_valid_days: 7,
+    issue_email: false, expiry_email: false, interval_seconds: 10, batch_size: 20, batch_pause_seconds: 120,
+  }) },
+}));
 vi.mock("@/api/admin/upstreamState", () => ({ upstreamStateApi: stateSettings }));
 
 const affiliateApi = vi.hoisted(() => ({

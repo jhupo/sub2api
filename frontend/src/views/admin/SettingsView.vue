@@ -3894,6 +3894,10 @@
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+                <RechargeCouponPolicyPanel v-if="activeTab === 'users'" />
+              </div>
+
+              <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
                 <div class="mb-3 flex items-center justify-between">
                   <div>
                     <label class="font-medium text-gray-900 dark:text-white">
@@ -8848,6 +8852,7 @@ import Select from "@/components/common/Select.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
+import RechargeCouponPolicyPanel from "@/components/admin/user/RechargeCouponPolicyPanel.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
@@ -8916,7 +8921,7 @@ type SettingsTab =
   | "email"
   | "backup";
 const activeTab = ref<SettingsTab>(
-  window.location.hash === "#email" ? "email" : window.location.hash === "#features" ? "features" : "general",
+  window.location.hash === "#users" ? "users" : window.location.hash === "#email" ? "email" : window.location.hash === "#features" ? "features" : "general",
 );
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },

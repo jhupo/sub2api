@@ -3,7 +3,7 @@ import type { BasePaginationResponse } from '@/types'
 
 export const mailAudiences = ['all', 'balance', 'subscribed', 'active7', 'active30', 'active90', 'selected'] as const
 export type MailAudience = typeof mailAudiences[number]
-export type MailAction = 'pause' | 'resume' | 'cancel' | 'retry' | 'retry_uncertain'
+export type MailAction = 'pause' | 'resume' | 'cancel' | 'retry' | 'retry_uncertain' | 'recover' | 'continue_pending'
 
 export interface MailContent {
   subject: string
@@ -12,7 +12,20 @@ export interface MailContent {
   api_url: string
 }
 
-export interface MailRequest extends MailContent {
+export interface MailPacing {
+  interval_seconds: number
+  batch_size: number
+  batch_pause_seconds: number
+}
+
+export interface MailRecipient {
+  user_id: number
+  email: string
+  status: string
+  attempts: number
+}
+
+export interface MailRequest extends MailContent, MailPacing {
   audience: MailAudience
   user_ids?: number[]
   announcement_id?: number
@@ -33,7 +46,9 @@ export interface MailReview extends MailPreview {
   smtp_ready: boolean
 }
 
-export interface MailJob {
+export interface MailJob extends MailPacing {
+  next_send_at: string
+  coupon_event?: string
   id: number
   subject: string
   audience: MailAudience
@@ -70,7 +85,12 @@ export const announcementMail = {
   async jobs(page: number) {
     return (await apiClient.get<BasePaginationResponse<MailJob>>(path + '/jobs', { params: { page, page_size: 8 } })).data
   },
-  async control(id: number, action: MailAction) {
-    await apiClient.post(`${path}/jobs/${id}/${action}`)
+  async recipients(id: number, status: string, page: number) {
+    return (await apiClient.get<BasePaginationResponse<MailRecipient>>(`${path}/jobs/${id}/recipients`, {
+      params: { status, page, page_size: 10 }
+    })).data
+  },
+  async control(id: number, action: MailAction, pacing?: MailPacing) {
+    await apiClient.post(`${path}/jobs/${id}/${action}`, { pacing })
   }
 }
