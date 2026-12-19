@@ -1,4 +1,4 @@
-import { getGuideExamples, type GuideChapterId, type GuideOS } from './beginnerGuide'
+import { getGuideExamples, guideErrorIds, type GuideChapterId, type GuideOS } from './beginnerGuide'
 import type { GuideChapterContent } from '@/api/beginnerGuide'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
@@ -18,8 +18,29 @@ export function getDefaultGuideChapter(id: GuideChapterId, translate: Translate,
   }
   const body: string[] = []
   switch (id) {
+    case 'sdk': {
+      const env = os === 'windows' ? "$env:OPENAI_API_KEY = 'sk-REPLACE_WITH_YOUR_KEY'" : "export OPENAI_API_KEY='sk-REPLACE_WITH_YOUR_KEY'"
+      const models = os === 'windows'
+        ? 'Invoke-RestMethod -Uri "{{openai_base_url}}/models" -Headers @{ Authorization = "Bearer $env:OPENAI_API_KEY" } | Select-Object -ExpandProperty data'
+        : 'curl "{{openai_base_url}}/models" -H "Authorization: Bearer $OPENAI_API_KEY"'
+      const python = ['from openai import OpenAI', '', 'client = OpenAI(base_url="{{openai_base_url}}")',
+        'reply = client.responses.create(model="MODEL_ID", input="Reply with hello.")', 'print(reply.output_text)'].join('\n')
+      const node = ['import OpenAI from "openai"', '', 'const client = new OpenAI({ baseURL: "{{openai_base_url}}" })',
+        'const reply = await client.responses.create({ model: "MODEL_ID", input: "Reply with hello." })', 'console.log(reply.output_text)'].join('\n')
+      body.push(heading('sdk.prepare'), t('sdk.prepareText'), link('codex.openKey', '/keys'), code(env, examples.shell),
+        heading('sdk.models'), t('sdk.modelsText'), code(models, examples.shell), heading('sdk.run'),
+        '### Python', t('sdk.python'), code('python -m pip install -U openai', examples.shell), code(python, 'python'),
+        '### Node.js', t('sdk.node'), code('npm install openai', examples.shell), code(node, 'javascript'),
+        heading('sdk.verify'), t('sdk.verifyText'), link('viewUsage', '/usage'), link('ticketLink', '/tickets?new=1'))
+      break
+    }
+    case 'coupons':
+      body.push(heading('coupons.find'), t('coupons.findText'), link('billing.purchase', '/purchase'),
+        heading('coupons.pick'), t('coupons.pickText'), heading('coupons.example'), note('coupons.exampleText'),
+        heading('coupons.issue'), t('coupons.issueText'), link('ticketLink', '/tickets?new=1'))
+      break
     case 'quickstart': {
-      const routes = ['/dashboard', '/subscriptions', '/keys', '/keys', '/usage']
+      const routes = ['/dashboard', '/subscriptions', '/keys', '/guide#codex', '/usage']
       for (let step = 1; step <= 5; step++) {
         body.push(`## ${step}. ${t(`quick.steps.${step}.title`)}`, t(`quick.steps.${step}.description`))
         if (step === 1) body.push(t('quick.loginAddress', { address: '{{site_url}}' }))
@@ -74,8 +95,8 @@ export function getDefaultGuideChapter(id: GuideChapterId, translate: Translate,
       body.push(heading('billing.usageTitle'), t('billing.usageDescription'), link('viewUsage', '/usage'), note('billing.expiryHint'), heading('billing.cancelTitle'), t('billing.cancelDescription'))
       break
     case 'troubleshooting':
-      body.push(t('errors.introduction'))
-      for (const error of ['auth', 'balance', 'quota', 'permission', 'model', 'rate', 'upstream', 'network']) body.push(`## ${t(`errors.${error}.title`)}`, `**${t('errors.checkLabel')}**\n\n${t(`errors.${error}.check`)}`, `**${t('errors.actionLabel')}**\n\n${t(`errors.${error}.action`)}`)
+      body.push(t('errors.introduction'), link('ticketLink', '/tickets?new=1'))
+      for (const error of guideErrorIds) body.push(`## ${t(`errors.${error}.title`)}`, `**${t('errors.checkLabel')}**\n\n${t(`errors.${error}.check`)}`, `**${t('errors.actionLabel')}**\n\n${t(`errors.${error}.action`)}`)
       body.push(heading('errors.selfCheckTitle'), `- [ ] ${t('errors.selfCheck.site', { address: '{{site_url}}' })}\n- [ ] ${t('errors.selfCheck.api', { address: '{{api_root}}' })}\n${['key', 'provider', 'environment'].map(item => `- [ ] ${t(`errors.selfCheck.${item}`)}`).join('\n')}`, t('errors.connectionHint'), code(examples.models, examples.shell), heading('errors.supportTitle'), t('errors.supportDescription'), code(t('errors.template', { site: '{{site_url}}', api: '{{api_root}}' })), note('errors.secretWarning'), `**${t('errors.contact')}**\n\n{{contact_info}}`)
       break
   }

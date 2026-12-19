@@ -1,6 +1,12 @@
 <template>
   <AppLayout>
-    <div id="guide-top" class="guide-page">
+    <p v-if="guideLoading" class="py-12 text-center text-sm text-gray-500" role="status">{{ translate('common.loading') }}</p>
+    <div v-else-if="guideLoadError" class="guide-note guide-note-warning mt-5" role="alert">
+      <Icon name="exclamationTriangle" />
+      <p>{{ translate('beginnerGuide.loadError') }} <button type="button" class="guide-link" @click="loadPublishedGuide">{{ translate('beginnerGuide.retry') }}</button></p>
+    </div>
+    <div v-else id="guide-top" class="guide-page">
+      <p v-if="preview" class="guide-note guide-note-warning mb-4" role="status">{{ t('guideManager.previewing') }}</p>
       <header class="guide-intro">
         <div class="guide-intro-heading">
           <div class="min-w-0">
@@ -22,12 +28,12 @@
           </fieldset>
         </div>
 
-        <h2 class="guide-small-heading mt-7">{{ t('beginnerGuide.chooseTask') }}</h2>
-        <div class="guide-tasks">
+        <h2 v-if="tasks.length" class="guide-small-heading mt-7">{{ t('beginnerGuide.chooseTask') }}</h2>
+        <div v-if="tasks.length" class="guide-tasks">
           <RouterLink
             v-for="task in tasks"
             :key="task.id"
-            :to="{ path: '/guide', hash: `#${task.id}` }"
+            :to="chapterRoute(task.id)"
             class="guide-task"
             :class="[`task-${task.id}`, { 'guide-task-primary': task.id === 'quickstart' }]"
           >
@@ -70,13 +76,12 @@
       <details class="guide-mobile-toc">
         <summary><Icon name="book" size="sm" />{{ t('beginnerGuide.toc') }}<Icon name="chevronDown" size="sm" class="ml-auto" /></summary>
         <nav :aria-label="t('beginnerGuide.toc')">
-          <RouterLink v-for="(chapter, index) in guideChapters" :key="chapter.id" :to="{ path: '/guide', hash: `#${chapter.id}` }">
+          <RouterLink v-for="(chapter, index) in guideChapters" :key="chapter.id" :to="chapterRoute(chapter.id)">
             <span class="guide-number">{{ chapterNumber(index) }}</span>{{ chapterTitle(chapter.id) }}
           </RouterLink>
         </nav>
       </details>
 
-      <div v-if="guideLoadError" class="guide-note guide-note-warning mt-5" role="status"><Icon name="exclamationTriangle" /><p>{{ t('beginnerGuide.loadError') }} <button type="button" class="guide-link" @click="loadPublishedGuide">{{ t('beginnerGuide.retry') }}</button></p></div>
       <div class="guide-document">
         <div class="min-w-0">
           <section
@@ -91,12 +96,13 @@
               <div class="min-w-0">
                 <div class="guide-chapter-number">{{ t('beginnerGuide.chapter', { number: chapterNumber(chapterIndex) }) }}</div>
                 <h2 :id="`${chapter.id}-heading`">{{ chapterTitle(chapter.id) }}</h2>
-                <p class="guide-muted mt-2">{{ customChapters[chapter.id]?.description ?? t(`beginnerGuide.chapters.${chapter.id}.description`) }}</p>
+                <p v-if="chapterDescription(chapter.id)" class="guide-muted mt-2">{{ chapterDescription(chapter.id) }}</p>
               </div>
             </header>
 
             <div class="guide-body">
-              <GuideMarkdown v-if="customChapters[chapter.id]" :markdown="customChapters[chapter.id]!.markdown" :variables="guideVariables" />
+              <GuideMarkdown :preview="preview" v-if="customChapters[chapter.id]?.markdown" :markdown="customChapters[chapter.id]!.markdown" :variables="guideVariables" />
+              <GuideMarkdown v-else-if="chapter.id === 'sdk' || chapter.id === 'coupons'" :preview="preview" :markdown="extraChapters[chapter.id]" :variables="guideVariables" />
               <template v-else-if="chapter.id === 'quickstart'">
                 <div class="guide-progress-row">
                   <div
@@ -386,7 +392,7 @@
                   <li v-for="item in selfCheckItems" :key="item">
                     <label class="guide-checkbox">
                       <input v-model="checkedDiagnostics" type="checkbox" :value="item" />
-                      <i18n-t v-if="item === 'site' || item === 'api'" :keypath="`beginnerGuide.errors.selfCheck.${item}`" tag="span">
+                      <i18n-t :locale="locale" v-if="item === 'site' || item === 'api'" :keypath="`beginnerGuide.errors.selfCheck.${item}`" tag="span">
                         <template #address><code>{{ item === 'site' ? endpoints.site : endpoints.anthropic }}</code></template>
                       </i18n-t>
                       <span v-else>{{ t(`beginnerGuide.errors.selfCheck.${item}`) }}</span>
@@ -400,6 +406,7 @@
                 <p>{{ t('beginnerGuide.errors.supportDescription') }}</p>
                 <GuideCodeBlock :label="t('beginnerGuide.errors.templateLabel')" :code="supportTemplate" />
                 <div class="guide-note"><Icon name="shield" /><p>{{ t('beginnerGuide.errors.secretWarning') }}</p></div>
+                <RouterLink to="/tickets?new=1" class="guide-action"><Icon name="chatBubble" size="sm" />{{ t('tickets.open') }}</RouterLink>
                 <div class="guide-support">
                   <strong>{{ t('beginnerGuide.errors.contact') }}</strong>
                   <a v-if="contactUrl" :href="contactUrl" target="_blank" rel="noopener noreferrer" class="guide-link break-all">{{ appStore.contactInfo }}<Icon name="externalLink" size="sm" /></a>
@@ -414,7 +421,7 @@
                 <input type="checkbox" :checked="completedChapters.includes(chapter.id)" @change="toggleChapter(chapter.id)" />
                 {{ t(completedChapters.includes(chapter.id) ? 'beginnerGuide.read' : 'beginnerGuide.markRead') }}
               </label>
-              <RouterLink v-if="guideChapters[chapterIndex + 1]" :to="{ path: '/guide', hash: `#${guideChapters[chapterIndex + 1]!.id}` }" class="guide-next">
+              <RouterLink v-if="guideChapters[chapterIndex + 1]" :to="chapterRoute(guideChapters[chapterIndex + 1]!.id)" class="guide-next">
                 <span class="guide-muted text-xs">{{ t('beginnerGuide.next') }}</span>
                 <span><span class="guide-number">{{ chapterNumber(chapterIndex + 1) }}</span>{{ chapterTitle(guideChapters[chapterIndex + 1]!.id) }}<Icon name="arrowRight" size="sm" /></span>
               </RouterLink>
@@ -432,7 +439,7 @@
             <RouterLink
               v-for="(chapter, index) in guideChapters"
               :key="chapter.id"
-              :to="{ path: '/guide', hash: `#${chapter.id}` }"
+              :to="chapterRoute(chapter.id)"
               :class="{ active: activeChapter === chapter.id }"
               :aria-current="activeChapter === chapter.id ? 'location' : undefined"
             >
@@ -452,25 +459,34 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { loadLocaleMessages } from '@/i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import GuideCodeBlock from '@/components/Guide/GuideCodeBlock.vue'
 import GuideMarkdown from '@/components/Guide/GuideMarkdown.vue'
+import { getDefaultGuideChapter } from '@/utils/guideDefaults'
 import { beginnerGuideAPI, type GuideContent } from '@/api/beginnerGuide'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useClipboard } from '@/composables/useClipboard'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { getGuideEndpoints, getGuideExamples, guideChapters, guideErrorIds, readGuideProgress, type GuideChapterId, type GuideOS } from '@/utils/beginnerGuide'
+import { getGuideEndpoints, getGuideExamples, isCustomChapter, orderedChapters, guideErrorIds, readGuideProgress, type GuideChapterId, type GuideOS } from '@/utils/beginnerGuide'
 
-const { t, locale } = useI18n()
-const appStore = useAppStore()
+const route = useRoute()
+const { t: translate, locale: appLocale } = useI18n()
 const authStore = useAuthStore()
+const preview = computed(() => route.query.draft === '1' && authStore.isAdmin)
+const locale = computed(() => preview.value ? route.query.lang === 'en' ? 'en' : 'zh' : appLocale.value)
+const t = (key: string, params: Record<string, string | number> = {}) => translate(key, params, { locale: locale.value })
+const appStore = useAppStore()
+const chapterRoute = (id: string) => ({ path: '/guide', query: preview.value ? route.query : {}, hash: '#' + id })
 const { copied, copyToClipboard } = useClipboard()
 const systems: GuideOS[] = ['unix', 'windows']
-const tasks = guideChapters.filter(chapter => ['quickstart', 'codex', 'claude', 'chat', 'billing', 'troubleshooting'].includes(chapter.id))
-const stepRoutes = ['/dashboard', '/subscriptions', '/keys', '/guide#codex', '/usage']
+const guideChapters = computed(() => orderedChapters(customChapters.value))
+const tasks = computed(() => guideChapters.value.filter(chapter => ['quickstart', 'codex', 'claude', 'chat', 'billing', 'troubleshooting'].includes(chapter.id)))
+const stepRoutes = computed(() => ['/dashboard', '/subscriptions', '/keys', guideChapters.value.some(c => c.id === 'codex') ? chapterRoute('codex') : '/keys', '/usage'])
 const os = ref<GuideOS>(/Win/i.test(navigator.platform) ? 'windows' : 'unix')
 const completedSteps = ref<number[]>([1])
 const completedChapters = ref<GuideChapterId[]>([])
@@ -480,6 +496,7 @@ const selfCheckItems = ['site', 'api', 'key', 'provider', 'environment'] as cons
 const checkedDiagnostics = ref<string[]>([])
 const lastEndpoint = ref('')
 const publishedGuide = ref<GuideContent>({})
+const guideLoading = ref(true)
 const guideLoadError = ref(false)
 const customChapters = computed(() => publishedGuide.value[locale.value.startsWith('zh') ? 'zh' : 'en'] ?? {})
 const progressKey = computed(() => `sub2api_beginner_guide_v1_${authStore.user?.id ?? 'guest'}`)
@@ -487,7 +504,12 @@ const endpoints = computed(() => getGuideEndpoints(appStore.apiBaseUrl, window.l
 const examples = computed(() => getGuideExamples(endpoints.value, os.value))
 const supportTemplate = computed(() => t('beginnerGuide.errors.template', { site: endpoints.value.site, api: endpoints.value.anthropic }))
 const guideVariables = computed(() => ({ site_name: appStore.siteName, site_url: endpoints.value.site, api_root: endpoints.value.anthropic, openai_base_url: endpoints.value.openai, contact_info: appStore.contactInfo || t('beginnerGuide.errors.noContact'), doc_url: appStore.docUrl }))
-const chapterTitle = (id: GuideChapterId) => customChapters.value[id]?.title ?? t(`beginnerGuide.chapters.${id}.title`)
+const extraChapters = computed(() => ({
+  sdk: getDefaultGuideChapter('sdk', (key, params) => t(key, params ?? {}), os.value).markdown,
+  coupons: getDefaultGuideChapter('coupons', (key, params) => t(key, params ?? {}), os.value).markdown
+}))
+const chapterTitle = (id: GuideChapterId) => customChapters.value[id]?.title || t(`beginnerGuide.chapters.${id}.title`)
+const chapterDescription = (id: GuideChapterId) => customChapters.value[id]?.description || (isCustomChapter(id) ? '' : t(`beginnerGuide.chapters.${id}.description`))
 const endpointRows = computed(() => [
   { id: 'site', value: endpoints.value.site },
   { id: 'openai', value: endpoints.value.openai },
@@ -518,6 +540,7 @@ watch(progressKey, key => {
 }, { immediate: true })
 
 function persistProgress() {
+  if (preview.value) return
   try {
     localStorage.setItem(progressKey.value, JSON.stringify({ steps: completedSteps.value, chapters: completedChapters.value }))
   } catch {
@@ -546,37 +569,50 @@ async function copyEndpoint(id: string, value: string) {
 }
 
 let scrollFrame = 0
+let guideRequest = 0
 async function loadPublishedGuide() {
+  const request = ++guideRequest
+  guideLoading.value = true
   try {
-    publishedGuide.value = (await beginnerGuideAPI.published()).content
+    const content = preview.value
+      ? (await Promise.all([beginnerGuideAPI.admin(), loadLocaleMessages(route.query.lang === 'en' ? 'en' : 'zh')]))[0].draft
+      : (await beginnerGuideAPI.published()).content
+    if (request !== guideRequest) return
+    publishedGuide.value = content
     guideLoadError.value = false
+    guideLoading.value = false
     await nextTick()
     const id = window.location.hash.slice(1)
-    if (guideChapters.some(chapter => chapter.id === id)) document.getElementById(id)?.scrollIntoView()
+    if (guideChapters.value.some(chapter => chapter.id === id)) document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
     updateActiveChapter()
   } catch {
+    if (request !== guideRequest) return
     guideLoadError.value = true
+    guideLoading.value = false
   }
 }
 function updateActiveChapter() {
   if (scrollFrame) return
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0
-    let current: GuideChapterId = 'quickstart'
-    for (const chapter of guideChapters) {
+    let current: GuideChapterId = guideChapters.value[0]?.id ?? 'quickstart'
+    for (const chapter of guideChapters.value) {
       if ((document.getElementById(chapter.id)?.getBoundingClientRect().top ?? Infinity) <= 140) current = chapter.id
     }
     activeChapter.value = current
   })
 }
 
+// The router reuses this view when the admin leaves draft preview.
+watch([preview, () => route.query.lang], () => { void loadPublishedGuide() }, { immediate: true })
+
 onMounted(() => {
-  void loadPublishedGuide()
   window.addEventListener('scroll', updateActiveChapter, { passive: true })
   updateActiveChapter()
 })
 
 onUnmounted(() => {
+  guideRequest++
   window.removeEventListener('scroll', updateActiveChapter)
   cancelAnimationFrame(scrollFrame)
 })

@@ -204,6 +204,20 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/tickets',
+    name: 'Tickets',
+    component: () => import('@/views/TicketsView.vue'),
+    props: { staff: false },
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Support tickets', titleKey: 'tickets.title', descriptionKey: 'tickets.description' }
+  },
+  {
+    path: '/admin/tickets',
+    name: 'AdminTickets',
+    component: () => import('@/views/TicketsView.vue'),
+    props: { staff: true },
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Manage tickets', titleKey: 'tickets.admin', descriptionKey: 'tickets.adminDescription' }
+  },
+  {
     path: '/guide',
     name: 'BeginnerGuide',
     component: () => import('@/views/user/BeginnerGuideView.vue'),

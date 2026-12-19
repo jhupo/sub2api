@@ -699,7 +699,14 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	// account model mapping. Native remote compaction v2 rides the ordinary
 	// /responses wire and does NOT apply the legacy compact-only mapping
 	// (post-#5641 semantics: compact_model_mapping is /responses/compact-only).
-	testModelID = account.GetMappedModel(testModelID)
+	// Recovery already knows the canonical upstream model. Never send
+	// an image generation request or remap an already mapped model.
+	if !c.GetBool(balanceProbeKey) || modelID == "" {
+		testModelID = account.GetMappedModel(testModelID)
+	}
+	if c.GetBool(balanceProbeKey) && isOpenAIImageModel(testModelID) {
+		return fmt.Errorf("balance test requires a text model")
+	}
 	if mode == AccountTestModeCompact {
 		return s.testOpenAICompactConnection(c, account, testModelID)
 	}
@@ -836,6 +843,9 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if c.GetBool(balanceProbeKey) {
+		return validateBalanceProbe(resp, false)
+	}
 	if isOAuth && s.accountRepo != nil {
 		if updates, err := codexUsageUpdatesFromResponse(resp); err == nil && len(updates) > 0 {
 			_ = s.accountRepo.UpdateExtra(ctx, account.ID, updates)
@@ -2042,6 +2052,9 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if c.GetBool(balanceProbeKey) {
+		return validateBalanceProbe(resp, true)
+	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode == http.StatusTooManyRequests {

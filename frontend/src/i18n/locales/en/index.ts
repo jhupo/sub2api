@@ -11,12 +11,14 @@ import quotaFeatures from './quotaFeatures'
 import beginnerGuide from './beginnerGuide'
 import planAppearance from './planAppearance'
 import guideManager from './guideManager'
+import tickets from './tickets'
 
 export default {
   announcementMail,
   rechargeBonus,
   beginnerGuide,
   guideManager,
+  tickets,
   planAppearance,
   quotaFeatures,
   ...landing,

@@ -1,3 +1,5 @@
+import type { GuideChapterContent } from '@/api/beginnerGuide'
+
 export type GuideOS = 'unix' | 'windows'
 
 export const guideChapters = [
@@ -7,14 +9,29 @@ export const guideChapters = [
   { id: 'claude', icon: 'sparkles' },
   { id: 'ccswitch', icon: 'swap' },
   { id: 'chat', icon: 'chatBubble' },
+  { id: 'sdk', icon: 'terminal' },
   { id: 'models', icon: 'grid' },
   { id: 'billing', icon: 'creditCard' },
+  { id: 'coupons', icon: 'gift' },
   { id: 'troubleshooting', icon: 'questionCircle' },
 ] as const
 
-export type GuideChapterId = typeof guideChapters[number]['id']
+export type BuiltinGuideId = typeof guideChapters[number]['id']
+export type GuideChapterId = BuiltinGuideId | `custom-${string}`
+type Entry = { id: GuideChapterId; icon: typeof guideChapters[number]['icon'] | 'book' }
+export function isCustomChapter(id: string): id is `custom-${string}` {
+  return /^custom-[a-z0-9-]{6,48}$/.test(id)
+}
 
-export const guideErrorIds = ['auth', 'balance', 'quota', 'permission', 'model', 'rate', 'upstream', 'network'] as const
+export function orderedChapters(items: Partial<Record<GuideChapterId, GuideChapterContent>>, includeHidden = false) {
+  const entries: Entry[] = [...guideChapters]
+  for (const key of Object.keys(items)) if (isCustomChapter(key)) entries.push({ id: key, icon: 'book' })
+  return entries.map((entry, index) => ({ ...entry, position: items[entry.id]?.position || index + 1 }))
+    .filter(entry => includeHidden || !items[entry.id]?.hidden)
+    .sort((a, b) => a.position - b.position)
+}
+
+export const guideErrorIds = ['auth', 'balance', 'quota', 'permission', 'model', 'rate', 'relay', 'upstream', 'network'] as const
 
 export function getGuideEndpoints(configuredBase: string, siteOrigin: string) {
   let base: URL
@@ -92,7 +109,7 @@ export function readGuideProgress(storage: Pick<Storage, 'getItem'>, key: string
     return {
       steps: Array.isArray(parsed.steps) ? [...new Set(parsed.steps.filter(n => Number.isInteger(n) && n >= 1 && n <= 5))] : [],
       chapters: Array.isArray(parsed.chapters)
-        ? [...new Set(parsed.chapters.filter(id => guideChapters.some(chapter => chapter.id === id)))] : [],
+        ? [...new Set(parsed.chapters.filter(id => typeof id === 'string' && (isCustomChapter(id) || guideChapters.some(chapter => chapter.id === id))))] : [],
     }
   } catch {
     return { steps: [], chapters: [] }

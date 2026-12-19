@@ -48,6 +48,8 @@ type AdminHandlers struct {
 
 // Handlers contains all HTTP handlers
 type Handlers struct {
+	GuideImages      *GuideImageHandler
+	Tickets          *SupportTicketHandler
 	Auth             *AuthHandler
 	User             *UserHandler
 	APIKey           *APIKeyHandler

@@ -40,6 +40,17 @@ describe('guide Markdown', () => {
     expect(doc.querySelector('img')?.getAttribute('loading')).toBe('lazy')
   })
 
+  it('resolves only managed image URLs via the authenticated image loader', () => {
+    const id = 'ef29acbf-1f41-45d9-910a-a28dcfcd691a'
+    const doc = new DOMParser().parseFromString(html(
+      '![Example](/guide-images/' + id + ')\n\n<img src="/external.jpg" data-guide-image="forged">'
+    ), 'text/html')
+    const images = doc.querySelectorAll('img')
+    expect(images[0]?.dataset.guideImage).toBe(id)
+    expect(images[0]?.hasAttribute('src')).toBe(false)
+    expect(images[1]?.dataset.guideImage).toBeUndefined()
+  })
+
   it('preserves reference links across extracted code blocks', () => {
     expect(html('[Docs][ref]\n\n```text\ncode\n```\n\n[ref]: https://example.com')).toContain('href="https://example.com/"')
   })

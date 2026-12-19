@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getGuideEndpoints, getGuideExamples, readGuideProgress } from '../beginnerGuide'
+import { getGuideEndpoints, getGuideExamples, orderedChapters, readGuideProgress } from '../beginnerGuide'
 
 describe('beginner guide endpoints and examples', () => {
   it.each(['https://api.example.com', 'https://api.example.com/', 'https://api.example.com/v1/', 'https://api.example.com/v1'])('normalizes %s without duplicating v1', configured => {
@@ -37,6 +37,22 @@ describe('beginner guide endpoints and examples', () => {
 })
 
 describe('beginner guide saved progress', () => {
+  it('orders custom chapters alongside defaults and hides unpublished chapters from readers', () => {
+    const item = { title: 'Example', description: '', markdown: 'Hello' }
+    const config = {
+      quickstart: { ...item, hidden: true },
+      'custom-abc123': { ...item, position: 1 },
+      'custom-hidden': { ...item, hidden: true },
+    }
+    const ids = orderedChapters(config).map(c => c.id)
+    expect(ids.slice(0, 2)).toEqual(['custom-abc123', 'codex'])
+    expect(ids).not.toContain('quickstart')
+    expect(ids).not.toContain('custom-hidden')
+    expect(orderedChapters(config, true)).toHaveLength(ids.length + 2)
+    const storage = { getItem: () => JSON.stringify({ steps: [], chapters: ['custom-abc123', 'custom-abc123', 'custom-!'] }) }
+    expect(readGuideProgress(storage, 'user-1').chapters).toEqual(['custom-abc123'])
+  })
+
   it('discards malformed and out-of-range entries and duplicates', () => {
     const storage = { getItem: () => JSON.stringify({ steps: [1, 2, 2, -1, 8, '3'], chapters: ['codex', 'codex', 'missing', {}] }) }
     expect(readGuideProgress(storage, 'user-1')).toEqual({ steps: [1, 2], chapters: ['codex'] })

@@ -28,6 +28,8 @@ func RegisterUserRoutes(
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
 		authenticated.GET("/beginner-guide", h.Setting.GetPublishedBeginnerGuide)
+		h.Tickets.Register(authenticated, false)
+		authenticated.GET("/beginner-guide/images/:id", h.GuideImages.Get)
 		// 用户接口
 		user := authenticated.Group("/user")
 		{

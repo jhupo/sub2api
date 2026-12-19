@@ -111,6 +111,14 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	}
 	stateCtx, cancel := openAIAccountStateContext(ctx)
 	defer cancel()
+	if account != nil && account.Platform == PlatformOpenAI && isOpenAIUpstreamBalanceError(statusCode, responseBody) {
+		if s != nil && s.rateLimitService != nil {
+			s.rateLimitService.pauseForBalance(stateCtx, account, firstRequestedModel(canonicalModel))
+		} else {
+			s.BlockAccountScheduling(account, time.Time{}, "upstream_balance")
+		}
+		return true
+	}
 	if account != nil && account.Platform == PlatformOpenAI && isOpenAIHTTPUpstreamAccessStateError(statusCode, "", responseBody) {
 		message := "OpenAI upstream account or workspace is unavailable"
 		if upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(responseBody)); upstreamMsg != "" {

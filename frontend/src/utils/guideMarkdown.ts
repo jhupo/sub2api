@@ -13,6 +13,7 @@ export function substituteGuideVariables(markdown: string, variables: GuideVaria
 
 function sanitizeMarkdown(html: string): string {
   const safe = DOMPurify.sanitize(html, {
+    ALLOW_DATA_ATTR: false,
     ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'a', 'img', 'pre', 'code', 'em', 'strong', 'del', 'blockquote', 'ul', 'ol', 'li', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input', 'details', 'summary'],
     ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'start', 'type', 'checked', 'disabled', 'align'],
   })
@@ -32,7 +33,11 @@ function sanitizeMarkdown(html: string): string {
   }
   for (const image of doc.querySelectorAll('img')) {
     const valid = sanitizeUrl(image.getAttribute('src') || '', { allowRelative: true })
-    if (!valid) image.remove()
+    const asset = valid.match(/^\/guide-images\/([a-f0-9-]{36})$/)
+    if (asset) {
+      image.removeAttribute('src')
+      image.dataset.guideImage = asset[1]
+    } else if (!valid) image.remove()
     else {
       image.setAttribute('src', valid)
       image.setAttribute('loading', 'lazy')

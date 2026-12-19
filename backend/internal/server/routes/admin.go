@@ -50,6 +50,7 @@ func RegisterAdminRoutes(
 
 		// 公告管理
 		registerAnnouncementRoutes(admin, h)
+		h.Tickets.Register(admin, true)
 
 		// OpenAI OAuth
 		registerOpenAIOAuthRoutes(admin, h)
@@ -567,6 +568,8 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
 		adminSettings.GET("/recharge-coupon-policy", h.Admin.Announcement.CouponPolicy)
 		adminSettings.PUT("/recharge-coupon-policy", h.Admin.Announcement.UpdateCouponPolicy)
+		adminSettings.POST("/beginner-guide/images", h.GuideImages.Upload)
+		adminSettings.GET("/beginner-guide/images/:id", h.GuideImages.Preview)
 		adminSettings.GET("/beginner-guide", h.Admin.Setting.GetBeginnerGuide)
 		adminSettings.PUT("/beginner-guide/draft", h.Admin.Setting.SaveBeginnerGuideDraft)
 		adminSettings.POST("/beginner-guide/publish", h.Admin.Setting.PublishBeginnerGuide)

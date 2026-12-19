@@ -1,5 +1,5 @@
 <template>
-  <div class="guide-markdown" @click="navigate">
+  <div ref="root" class="guide-markdown" @click="navigate">
     <template v-for="(block, index) in blocks" :key="index">
       <GuideCodeBlock v-if="block.kind === 'code'" :code="block.code" :label="block.language" />
       <!-- HTML is parsed with marked and sanitized before rendering. -->
@@ -10,14 +10,46 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watchPostEffect, onUnmounted } from 'vue'
+import { beginnerGuideAPI } from '@/api/beginnerGuide'
 import { useRouter } from 'vue-router'
 import GuideCodeBlock from './GuideCodeBlock.vue'
 import { getGuideMarkdownBlocks, type GuideVariables } from '@/utils/guideMarkdown'
 
-const props = defineProps<{ markdown: string; variables: GuideVariables }>()
+const props = defineProps<{ markdown: string; variables: GuideVariables; preview?: boolean }>()
 const router = useRouter()
 const blocks = computed(() => getGuideMarkdownBlocks(props.markdown, props.variables))
+
+const root = ref<HTMLElement>()
+const urls = new Map<string, Promise<string>>()
+function release(url: Promise<string>) {
+  void url.then(value => URL.revokeObjectURL(value)).catch(() => {})
+}
+watchPostEffect(onCleanup => {
+  // v-html replaces nodes on edit. Reuse downloads for unchanged images.
+  void blocks.value
+  const images = root.value?.querySelectorAll<HTMLImageElement>('img[data-guide-image]')
+  if (!images) return
+  const active = new Set<string>()
+  let cancelled = false
+  onCleanup(() => { cancelled = true })
+  for (const image of images) {
+    const id = image.dataset.guideImage!
+    active.add(id)
+    let url = urls.get(id)
+    if (!url) {
+      url = beginnerGuideAPI.image(id, !!props.preview).then(blob => URL.createObjectURL(blob))
+      urls.set(id, url)
+    }
+    void url.then(value => {
+      if (!cancelled) image.src = value
+    }).catch(() => { if (urls.get(id) === url) urls.delete(id) })
+  }
+  for (const [id, url] of urls) {
+    if (!active.has(id)) { release(url); urls.delete(id) }
+  }
+})
+onUnmounted(() => { urls.forEach(release); urls.clear() })
 
 function navigate(event: MouseEvent) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return

@@ -5,6 +5,9 @@ export interface GuideChapterContent {
   title: string
   description: string
   markdown: string
+  position?: number
+  hidden?: boolean
+  use_default?: boolean
 }
 
 export type GuideLanguage = 'zh' | 'en'
@@ -24,6 +27,15 @@ export interface PublishedGuide {
 }
 
 export const beginnerGuideAPI = {
+  async upload(file: File) {
+    return (await apiClient.post<{ id: string }>('/admin/settings/beginner-guide/images', file, {
+      headers: { 'Content-Type': file.type }
+    })).data
+  },
+  async image(id: string, preview: boolean) {
+    const base = preview ? '/admin/settings/beginner-guide' : '/beginner-guide'
+    return (await apiClient.get<Blob>(base + '/images/' + id, { responseType: 'blob' })).data
+  },
   async published() {
     return (await apiClient.get<PublishedGuide>('/beginner-guide')).data
   },

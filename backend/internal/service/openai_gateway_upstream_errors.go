@@ -306,6 +306,9 @@ func (s *OpenAIGatewayService) shouldFailoverOpenAIUpstreamResponse(statusCode i
 	if isOpenAIContextWindowError(upstreamMsg, upstreamBody) {
 		return false
 	}
+	if isOpenAIUpstreamBalanceError(statusCode, upstreamBody) {
+		return true
+	}
 	if len(accounts) > 0 && accounts[0].IsOpenAIOAuthRetryableStatus(statusCode) {
 		return true
 	}
@@ -349,6 +352,15 @@ func newOpenAIUpstreamFailoverError(
 		RequestScopedTransient: requestScopedCapacity,
 	}
 	switch {
+	case isOpenAIUpstreamBalanceError(statusCode, responseBody):
+		failoverErr.RetryableOnSameAccount = false
+		failoverErr.RequestScopedTransient = false
+		failoverErr.Stage = GatewayFailureStageAccountAuth
+		failoverErr.Scope = GatewayFailureScopeAccount
+		failoverErr.Reason = "openai_upstream_balance"
+		failoverErr.NextAccountAction = NextAccountRetry
+		failoverErr.ClientStatusCode = http.StatusBadGateway
+		failoverErr.ClientMessage = openAIUpstreamAccessUnavailableClientMessage
 	case isOpenAIHTTPUpstreamAccessStateError(statusCode, upstreamMsg, responseBody):
 		failoverErr.RetryableOnSameAccount = false
 		failoverErr.RequestScopedTransient = false
