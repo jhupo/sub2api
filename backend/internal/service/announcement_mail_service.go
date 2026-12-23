@@ -74,7 +74,7 @@ func (s *AnnouncementMailService) prepared(ctx context.Context, req Announcement
 	}
 	review.AnnouncementMailPreview = preview
 	snapshot.DisplaySubject = req.subjectFor(snapshot.Site, "{{username}}")
-	if !req.MailPacing.valid() || req.PerMinute < 1 || req.PerMinute > 120 || (req.ScheduledAt != nil && !req.ScheduledAt.After(time.Now())) {
+	if !req.valid() || req.PerMinute < 1 || req.PerMinute > 120 || (req.ScheduledAt != nil && !req.ScheduledAt.After(time.Now())) {
 		return snapshot, review, errMailSchedule
 	}
 	if req.AnnouncementID < 0 || (req.UnreadOnly && req.AnnouncementID == 0) || len(req.UserIDs) > 1000 || (req.Audience == "selected") != (len(req.UserIDs) > 0) {

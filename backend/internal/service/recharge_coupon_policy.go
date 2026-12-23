@@ -35,7 +35,7 @@ func (s *AnnouncementMailService) CouponPolicy(ctx context.Context) (RechargeCou
 func (s *AnnouncementMailService) SaveCouponPolicy(ctx context.Context, p RechargeCouponPolicy, actor int64) error {
 	days := func(v int) bool { return v >= 1 && v <= 3650 }
 	if p.SignupPercent < 1 || p.SignupPercent > 10000 || p.InactivePercent < 1 || p.InactivePercent > 10000 ||
-		!days(p.SignupDays) || !days(p.InactiveDays) || !days(p.InactiveValidDays) || !p.MailPacing.valid() || p.IntervalSeconds < 1 {
+		!days(p.SignupDays) || !days(p.InactiveDays) || !days(p.InactiveValidDays) || !p.valid() || p.IntervalSeconds < 1 {
 		return infraerrors.BadRequest("INVALID_COUPON_POLICY", "Invalid coupon percentage, days or mail intervals")
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE recharge_coupon_policy SET

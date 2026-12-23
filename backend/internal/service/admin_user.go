@@ -576,7 +576,7 @@ func (s *adminServiceImpl) ResetNegativeBalances(ctx context.Context) (*Negative
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	type adjustment struct {
 		id     int64
 		credit decimal.Decimal
