@@ -296,6 +296,9 @@ const (
 // CheckErrorPolicy 检查自定义错误码和临时不可调度规则。
 // 自定义错误码开启时覆盖后续所有逻辑（包括临时不可调度）。
 func (s *RateLimitService) CheckErrorPolicy(ctx context.Context, account *Account, statusCode int, responseBody []byte, requestedModel ...string) ErrorPolicyResult {
+	if balanceProbeSupported(account) && isUpstreamBalanceError(statusCode, responseBody) {
+		return ErrorPolicyMatched
+	}
 	ctx = withTempUnschedulableModel(ctx, requestedModel)
 	if account.IsCustomErrorCodesEnabled() {
 		if account.ShouldHandleErrorCode(statusCode) {
@@ -330,7 +333,7 @@ func (s *RateLimitService) HandleUpstreamError(ctx context.Context, account *Acc
 	if account == nil {
 		return false
 	}
-	if account.Platform == PlatformOpenAI && isOpenAIUpstreamBalanceError(statusCode, responseBody) {
+	if balanceProbeSupported(account) && isUpstreamBalanceError(statusCode, responseBody) {
 		s.pauseForBalance(ctx, account, firstRequestedModel(requestedModel))
 		return true
 	}

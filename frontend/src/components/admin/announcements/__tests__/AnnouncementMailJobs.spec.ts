@@ -59,6 +59,18 @@ describe('AnnouncementMailJobs', () => {
     wrapper.unmount()
   })
 
+  it('reports an entirely failed task and explains channel cooldowns', async () => {
+    const failed = await open({ status: 'completed', total: 1, sent: 0, failed: 1,
+      last_error: 'mail_recipient', last_channel: 'Backup', last_stage: 'rcpt', last_code: 550 })
+    expect(failed.wrapper.text()).toContain(zh.deliveryFailed)
+    expect(failed.wrapper.text()).toContain('Backup · 收件人 · SMTP 550')
+    failed.wrapper.unmount()
+    const waiting = await open({ status: 'running', channel_wait_until: new Date(Date.now() + 60000).toISOString() })
+    expect(waiting.wrapper.text()).toContain(zh.waitingChannel)
+    expect(waiting.wrapper.text()).toContain(zh.waitingHint)
+    waiting.wrapper.unmount()
+  })
+
   it('keeps uncertain and skipped recipients out of recovery and blocks recovery in flight', async () => {
     const { wrapper, button } = await open({ uncertain: 3, skipped: 7 })
     await button(zh.recover).trigger('click')

@@ -2016,6 +2016,10 @@ func (s *OpenAIGatewayService) handleGrokAccountUpstreamError(ctx context.Contex
 	if isGrokContentPolicyRejection(statusCode, responseBody) {
 		return
 	}
+	if s.rateLimitService != nil && isUpstreamBalanceError(statusCode, responseBody) {
+		s.rateLimitService.pauseForBalance(ctx, account, grokRequestedModelFromCtx(ctx))
+		return
+	}
 	now := time.Now()
 	decision := classifyGrokUpstreamFailure(statusCode, responseBody, grokRequestedModelFromCtx(ctx))
 	snapshot := parseGrokQuotaSnapshot(headers, statusCode, now)

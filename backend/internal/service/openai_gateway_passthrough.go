@@ -774,7 +774,7 @@ func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, r
 	if isOpenAIContextWindowError("", responseBody) {
 		return false
 	}
-	if isOpenAIUpstreamBalanceError(statusCode, responseBody) || isOpenAIHTTPUpstreamAccessStateError(statusCode, "", responseBody) {
+	if isUpstreamBalanceError(statusCode, responseBody) || isOpenAIHTTPUpstreamAccessStateError(statusCode, "", responseBody) {
 		return true
 	}
 	if isOpenAIRequestBodyTooLargeError(statusCode, "", responseBody) {
@@ -1364,7 +1364,7 @@ func sanitizeOpenAICapacityShedErrorCodeForClient(payload []byte) ([]byte, bool)
 }
 
 func openAIStreamFailedEventSemanticStatus(payload []byte, message string) int {
-	if isOpenAIUpstreamBalanceError(http.StatusForbidden, payload) {
+	if isUpstreamBalanceError(http.StatusForbidden, payload) {
 		return http.StatusForbidden
 	}
 	if isOpenAIContextWindowError(message, payload) {
@@ -1456,7 +1456,7 @@ func openAIStreamCredentialAuthFailure(payload []byte) bool {
 }
 
 func openAIStream403AccountFailure(payload []byte, message string) bool {
-	return isOpenAIUpstreamBalanceError(http.StatusForbidden, payload) || isOpenAIUpstreamAccessStateError(message, payload) || openAIStreamCredentialAuthFailure(payload)
+	return isUpstreamBalanceError(http.StatusForbidden, payload) || isOpenAIUpstreamAccessStateError(message, payload) || openAIStreamCredentialAuthFailure(payload)
 }
 
 func openAIStreamFailedEventPassthroughBody(payload []byte, failedMessage string) []byte {

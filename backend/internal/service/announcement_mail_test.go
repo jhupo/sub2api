@@ -5,6 +5,8 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"net/textproto"
 	"os"
 	"strconv"
 	"strings"
@@ -167,20 +169,47 @@ func TestAnnouncementMailPostgres(t *testing.T) {
 	_, err = s.claim(ctx)
 	require.ErrorIs(t, err, sql.ErrNoRows)
 	exec("UPDATE announcement_mail_jobs SET lease_until=NOW()-interval '1 second' WHERE id=$1", id)
+	exec("UPDATE announcement_mail_channels SET reserved_until=NOW()-interval '1 second'")
 	step()
 	require.Equal(t, 1, job().Uncertain)
 	due()
 	s.email = testAnnouncementMailer(db, 0).email
-	for i := 0; i < 3; i++ {
-		step()
-		due()
-		exec("UPDATE announcement_mail_recipients SET next_attempt=NOW() WHERE job_id=$1", id)
-	}
-	require.Equal(t, 1, job().Failed)
-	require.Equal(t, "completed", job().Status)
-	require.NoError(t, s.Control(ctx, id, "retry"))
-	s = testAnnouncementMailer(db, port)
+	// The only SMTP channel is broken. The job should wait instead of
+	// burning attempts for the rest of the recipient list.
 	step()
+	due()
+	step()
+	require.Equal(t, 0, job().Failed)
+	require.Equal(t, "running", job().Status)
+	require.NotNil(t, job().ChannelWaitUntil)
+	require.Equal(t, "mail_config", job().LastError)
+	pending, _, err := s.MailRecipients(ctx, id, "pending", 1, 5)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.Equal(t, 1, pending[0].Attempts)
+	require.Equal(t, "config", pending[0].Stage)
+	s = testAnnouncementMailer(db, port)
+	s.encryptor = reversibleEncryptor{}
+	cfg := MailChannelConfig{Enabled: true, Name: "backup", Host: "127.0.0.1", Port: port, Username: "backup", From: "backup@example.org"}
+	channelID, err := s.SaveChannel(ctx, cfg, "hidden-password")
+	require.NoError(t, err)
+	require.Greater(t, channelID, int64(1))
+	channels, err := s.Channels(ctx)
+	require.NoError(t, err)
+	require.Len(t, channels, 2)
+	raw, err := json.Marshal(channels)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "hidden-password")
+	changed := channels[1].MailChannelConfig
+	changed.Host = "different.example.org"
+	_, err = s.SaveChannel(ctx, changed, "")
+	require.ErrorIs(t, err, errMailChannelChanged)
+	step()
+	require.True(t, srv.sawCommand("MAIL FROM:<BACKUP@EXAMPLE.ORG>"))
+	sent, _, err := s.MailRecipients(ctx, id, "sent", 1, 5)
+	require.NoError(t, err)
+	require.Len(t, sent, 2)
+	require.Equal(t, "backup", sent[1].Channel)
 	require.Equal(t, 2, job().Sent)
 	require.Equal(t, 1, job().Uncertain)
 	require.Equal(t, int64(2), srv.conns.Load())
@@ -191,11 +220,94 @@ func TestAnnouncementMailPostgres(t *testing.T) {
 	require.Equal(t, 1, job().Skipped)
 	require.Equal(t, "completed", job().Status)
 	require.Equal(t, int64(2), srv.conns.Load())
+
+	// Two separate loopback SMTP servers. Connection tests must never issue
+	// MAIL FROM. The queue rotates senders and honors their minimum interval.
+	other, otherPort := startFakeSMTPServer(t, false, false)
+	cfg = channels[1].MailChannelConfig
+	cfg.Port, cfg.MinInterval = otherPort, 90
+	_, err = s.SaveChannel(ctx, cfg, "new-password")
+	require.NoError(t, err)
+	diagnostic, err := s.TestChannel(ctx, channelID)
+	require.NoError(t, err)
+	require.Empty(t, diagnostic)
+	require.False(t, other.sawCommand("MAIL FROM:"))
+	exec("UPDATE announcement_mail_channels SET cooldown_until=NULL,last_used=NULL,min_interval=90")
+	id = create()
+	step()
+	due()
+	step()
+	require.Equal(t, int64(3), srv.conns.Load())
+	require.True(t, srv.sawCommand("MAIL FROM:<ADMIN@EXAMPLE.ORG>"))
+	require.True(t, other.sawCommand("MAIL FROM:<BACKUP@EXAMPLE.ORG>"))
+	require.True(t, other.sawCommand("RCPT TO:<CHANGED@EXAMPLE.ORG>"))
+	require.Equal(t, 2, job().Sent)
+	due()
+	step()
+	require.NotNil(t, job().ChannelWaitUntil)
+	pending, _, err = s.MailRecipients(ctx, id, "pending", 1, 5)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.Zero(t, pending[0].Attempts)
+	exec("UPDATE announcement_mail_channels SET min_interval=0")
+	s.wakeChannelJobs(ctx)
+	step()
+	require.Equal(t, 3, job().Sent)
+
+	// Repeated ambiguous RCPT errors must stop before burning through the list.
+	exec("INSERT INTO users(id,email,balance) VALUES(9,'d@example.org',0)")
+	id = create()
+	for range 3 {
+		due()
+		attempt, err := s.claim(ctx)
+		require.NoError(t, err)
+		require.NotNil(t, attempt)
+		attempt.outcome = classifySMTP(&smtpStepError{"rcpt", &textproto.Error{Code: 550, Msg: "Rejected"}})
+		require.Equal(t, "mail_rcpt_unknown", attempt.outcome.Reason)
+		tx, err := db.BeginTx(ctx, nil)
+		require.NoError(t, err)
+		require.NoError(t, attempt.finish(ctx, tx, "failed", attempt.outcome.Reason))
+		require.NoError(t, tx.Commit())
+	}
+	require.Equal(t, "paused", job().Status)
+	require.Equal(t, "mail_repeated", job().LastError)
+	require.Equal(t, 550, job().LastCode)
+	require.Equal(t, 3, job().Failed)
+	require.NoError(t, s.Control(ctx, id, "resume"))
+	due()
+	step()
+	require.Equal(t, 1, job().Sent)
+	require.Equal(t, "completed", job().Status)
+	require.NoError(t, s.Control(ctx, id, "retry"))
+	for range 3 {
+		due()
+		step()
+	}
+	require.Equal(t, 4, job().Sent)
+	require.Equal(t, 0, job().Failed)
+
+	// Reload the same database and key. A broken secret should be visible
+	// before another job is created and must never trigger a connection.
+	restarted := testAnnouncementMailer(db, port)
+	restarted.encryptor = reversibleEncryptor{}
+	channels, err = restarted.Channels(ctx)
+	require.NoError(t, err)
+	require.True(t, channels[1].Configured)
+	exec("UPDATE announcement_mail_channels SET password_cipher='unreadable' WHERE id=$1", channelID)
+	channels, err = restarted.Channels(ctx)
+	require.NoError(t, err)
+	require.False(t, channels[1].Configured)
+	require.Equal(t, "mail_config", channels[1].Reason)
+	before := other.conns.Load()
+	diagnostic, err = restarted.TestChannel(ctx, channelID)
+	require.NoError(t, err)
+	require.Equal(t, "mail_config", diagnostic.Reason)
+	require.Equal(t, before, other.conns.Load())
 }
 
 func applyMailPacingMigration(t *testing.T, db *sql.DB) {
 	t.Helper()
-	for _, file := range []string{"253_announcement_mail_pacing", "255_coupon_mail_pacing"} {
+	for _, file := range []string{"253_announcement_mail_pacing", "255_coupon_mail_pacing", "259_bulk_smtp_channels"} {
 		migration, err := os.ReadFile("../../migrations/" + file + ".sql")
 		require.NoError(t, err)
 		_, err = db.Exec(strings.ReplaceAll(string(migration), "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE"))

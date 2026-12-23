@@ -8,10 +8,14 @@ import (
 	"time"
 )
 
-const mailNextAttemptSQL = `GREATEST(next_send_at, CASE WHEN message->>'coupon_event' IS NOT NULL
+const mailNextAttemptSQL = `GREATEST(next_send_at,channel_wait_until, CASE WHEN message->>'coupon_event' IS NOT NULL
     THEN (SELECT next_send_at FROM recharge_coupon_mail_pacing WHERE id=1) END)`
 
 type AnnouncementMailJob struct {
+	ChannelWaitUntil *time.Time `json:"channel_wait_until,omitempty"`
+	LastChannel      string     `json:"last_channel,omitempty"`
+	LastStage        string     `json:"last_stage,omitempty"`
+	LastCode         int        `json:"last_code,omitempty"`
 	MailPacing
 	NextSendAt     time.Time `json:"next_send_at"`
 	CouponEvent    string    `json:"coupon_event,omitempty"`
@@ -42,7 +46,7 @@ func (s *AnnouncementMailService) Jobs(ctx context.Context, page, size int) ([]A
   CASE WHEN status='running' AND scheduled_at>NOW() THEN 'scheduled' ELSE status END,
   total,sent,failed,skipped,uncertain,last_error,in_flight IS NOT NULL,`+mailNextAttemptSQL+`,COALESCE(message->>'coupon_event',''),
   COALESCE((message->>'interval_seconds')::int,0),COALESCE((message->>'batch_size')::int,0),COALESCE((message->>'batch_pause_seconds')::int,0)
-  FROM announcement_mail_jobs ORDER BY id DESC LIMIT $1 OFFSET $2`, size, (page-1)*size)
+  ,channel_wait_until,last_channel,last_stage,last_code FROM announcement_mail_jobs ORDER BY id DESC LIMIT $1 OFFSET $2`, size, (page-1)*size)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -51,7 +55,7 @@ func (s *AnnouncementMailService) Jobs(ctx context.Context, page, size int) ([]A
 	for rows.Next() {
 		var j AnnouncementMailJob
 		if err = rows.Scan(&j.ID, &j.Subject, &j.Audience, &j.UnreadOnly, &j.AnnouncementID, &j.ScheduledAt, &j.PerMinute, &j.Status,
-			&j.Total, &j.Sent, &j.Failed, &j.Skipped, &j.Uncertain, &j.LastError, &j.InFlight, &j.NextSendAt, &j.CouponEvent, &j.IntervalSeconds, &j.BatchSize, &j.BatchPauseSeconds); err != nil {
+			&j.Total, &j.Sent, &j.Failed, &j.Skipped, &j.Uncertain, &j.LastError, &j.InFlight, &j.NextSendAt, &j.CouponEvent, &j.IntervalSeconds, &j.BatchSize, &j.BatchPauseSeconds, &j.ChannelWaitUntil, &j.LastChannel, &j.LastStage, &j.LastCode); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, j)
@@ -95,7 +99,7 @@ func (s *AnnouncementMailService) ControlWithPacing(ctx context.Context, id int6
 		if action == "retry_uncertain" {
 			target = "uncertain"
 		}
-		result, err := tx.ExecContext(ctx, `UPDATE announcement_mail_recipients SET status='pending',attempts=0,next_attempt=NOW()
+		result, err := tx.ExecContext(ctx, `UPDATE announcement_mail_recipients SET status='pending',attempts=0,channel_attempts=0,next_attempt=NOW()
     WHERE job_id=$1 AND status=$2`, id, target)
 		if err != nil {
 			return err
@@ -133,7 +137,10 @@ func (s *AnnouncementMailService) ControlWithPacing(ctx context.Context, id int6
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE announcement_mail_jobs SET status=$2 WHERE id=$1", id, status); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE announcement_mail_jobs SET status=$2,
+    consecutive_rejections=CASE WHEN $2='running' THEN 0 ELSE consecutive_rejections END,
+    last_error=CASE WHEN $2='running' AND last_error IN ('mail_repeated','mail_policy') THEN '' ELSE last_error END
+    WHERE id=$1`, id, status); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
@@ -144,6 +151,8 @@ func (s *AnnouncementMailService) ControlWithPacing(ctx context.Context, id int6
 }
 
 type MailRecipient struct {
+	SMTPDiagnostic
+	Channel  string `json:"channel,omitempty"`
 	UserID   int64  `json:"user_id"`
 	Email    string `json:"email"`
 	Status   string `json:"status"`
@@ -151,14 +160,14 @@ type MailRecipient struct {
 }
 
 func (s *AnnouncementMailService) MailRecipients(ctx context.Context, jobID int64, state string, page, size int) ([]MailRecipient, int64, error) {
-	if state != "pending" && state != "failed" && state != "uncertain" && state != "skipped" {
+	if state != "sent" && state != "pending" && state != "failed" && state != "uncertain" && state != "skipped" {
 		return nil, 0, errMailAction
 	}
 	var total int64
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM announcement_mail_recipients WHERE job_id=$1 AND status=$2`, jobID, state).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT r.user_id,COALESCE(u.email,''),r.email_hash,r.attempts,
+	rows, err := s.db.QueryContext(ctx, `SELECT r.user_id,COALESCE(u.email,''),r.email_hash,r.attempts,r.channel_name,r.last_reason,r.last_stage,r.last_code,
     CASE WHEN j.in_flight=r.user_id AND r.status='pending' THEN 'sending' ELSE r.status END
     FROM announcement_mail_recipients r JOIN announcement_mail_jobs j ON j.id=r.job_id
     LEFT JOIN users u ON u.id=r.user_id AND u.deleted_at IS NULL
@@ -171,7 +180,7 @@ func (s *AnnouncementMailService) MailRecipients(ctx context.Context, jobID int6
 	for rows.Next() {
 		var m MailRecipient
 		var hash string
-		if err = rows.Scan(&m.UserID, &m.Email, &hash, &m.Attempts, &m.Status); err != nil {
+		if err = rows.Scan(&m.UserID, &m.Email, &hash, &m.Attempts, &m.Channel, &m.Reason, &m.Stage, &m.Code, &m.Status); err != nil {
 			return nil, 0, err
 		}
 		if notificationEmailHash(m.Email) != hash {

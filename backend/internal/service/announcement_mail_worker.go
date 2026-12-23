@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"net/textproto"
 	"strings"
 	"sync"
 	"time"
@@ -14,9 +13,9 @@ import (
 
 // A single sender per process. The database serializes each job across replicas.
 // No database locks are held during SMTP and no verification queue slots are used.
-func NewAnnouncementMailService(db *sql.DB, email *EmailService, settings *SettingService) *AnnouncementMailService {
+func NewAnnouncementMailService(db *sql.DB, email *EmailService, settings *SettingService, encryptor SecretEncryptor) *AnnouncementMailService {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &AnnouncementMailService{db: db, email: email, settings: settings, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1)}
+	s := &AnnouncementMailService{db: db, email: email, settings: settings, encryptor: encryptor, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1)}
 	go func() {
 		defer close(s.done)
 		var wg sync.WaitGroup
@@ -65,6 +64,8 @@ func (s *AnnouncementMailService) run(ctx context.Context) {
 }
 
 type mailDelivery struct {
+	channel       MailChannel
+	outcome       smtpOutcome
 	jobID, userID int64
 	hash          string
 	couponID      sql.NullInt64
@@ -86,7 +87,7 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 	var expired sql.NullInt64
 	var lease sql.NullTime
 	err = tx.QueryRowContext(ctx, `SELECT id,message,in_flight,lease_until FROM announcement_mail_jobs
-  WHERE (status='running' AND in_flight IS NULL AND next_send_at<=NOW()
+  WHERE (status='running' AND in_flight IS NULL AND next_send_at<=NOW() AND (channel_wait_until IS NULL OR channel_wait_until<=NOW())
     AND (message->>'coupon_event' IS NULL OR (SELECT next_send_at<=NOW() FROM recharge_coupon_mail_pacing WHERE id=1)))
     OR lease_until<=NOW()
   ORDER BY next_send_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&d.jobID, &raw, &expired, &lease)
@@ -105,7 +106,7 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 		return nil, err
 	}
 	var ready bool
-	err = tx.QueryRowContext(ctx, `SELECT user_id,email_hash,coupon_id,attempts+1,next_attempt<=NOW()
+	err = tx.QueryRowContext(ctx, `SELECT user_id,email_hash,coupon_id,attempts-channel_attempts+1,next_attempt<=NOW()
    FROM announcement_mail_recipients WHERE job_id=$1 AND status='pending'
    ORDER BY next_attempt,user_id LIMIT 1`, d.jobID).Scan(&d.userID, &d.hash, &d.couponID, &d.attempts, &ready)
 	if err != nil {
@@ -129,9 +130,16 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 			return nil, err
 		}
 	}
+	reserved, err := d.reserveChannel(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if !reserved {
+		return nil, tx.Commit()
+	}
 	var next time.Time
 	var count int
-	err = tx.QueryRowContext(ctx, `UPDATE announcement_mail_jobs SET in_flight=$2,lease_until=NOW()+INTERVAL '3 minutes',
+	err = tx.QueryRowContext(ctx, `UPDATE announcement_mail_jobs SET channel_wait_until=NULL,in_flight=$2,lease_until=NOW()+INTERVAL '3 minutes',
   batch_count=CASE WHEN $3=0 OR COALESCE($6,batch_count)+1 >= $3 THEN 0 ELSE COALESCE($6,batch_count)+1 END,
   next_send_at=NOW()+GREATEST(INTERVAL '1 minute'/per_minute, $4 * INTERVAL '1 second',
      CASE WHEN $3>0 AND COALESCE($6,batch_count)+1 >= $3 THEN $5 * INTERVAL '1 second' ELSE INTERVAL '0' END)
@@ -148,6 +156,9 @@ func (s *AnnouncementMailService) claim(ctx context.Context) (*mailDelivery, err
 }
 
 func (d *mailDelivery) finish(ctx context.Context, tx *sql.Tx, state, reason string) error {
+	if err := d.releaseChannel(ctx, tx, state); err != nil {
+		return err
+	}
 	// An archived, deleted or expired announcement invalidates every remaining
 	// delivery. Do not spend a rate-limit interval per recipient to skip them.
 	if reason == "inactive" {
@@ -170,19 +181,25 @@ func (d *mailDelivery) finish(ctx context.Context, tx *sql.Tx, state, reason str
     in_flight=NULL, lease_until=NULL,
     sent=sent+($4='sent')::int, failed=failed+($4='failed')::int,
     uncertain=uncertain+($4='uncertain')::int, skipped=skipped+($4='skipped')::int,
-    last_error=CASE WHEN $5<>'' THEN $5 ELSE last_error END,
+    consecutive_rejections=CASE WHEN $5='mail_rcpt_unknown' THEN consecutive_rejections+1 ELSE 0 END,
+    last_error=CASE WHEN $5='mail_rcpt_unknown' AND consecutive_rejections>=2 AND sent+failed+uncertain+skipped+1<total
+      AND status='running' THEN 'mail_repeated' WHEN $5<>'' THEN $5 WHEN $4='sent' AND failed=0 AND uncertain=0 THEN '' ELSE last_error END,
+    last_channel=CASE WHEN $5<>'' THEN $6 ELSE last_channel END,
+    last_stage=CASE WHEN $5<>'' THEN $7 ELSE last_stage END,
+    last_code=CASE WHEN $5<>'' THEN $8 ELSE last_code END,
     status=CASE WHEN status<>'cancelled' AND $4<>'pending' AND sent+failed+uncertain+skipped+1=total
-      THEN 'completed' ELSE status END
-    WHERE id=$1 AND in_flight=$2 AND lease_until=$3`, d.jobID, d.userID, d.lease, state, reason)
+      THEN 'completed' WHEN ($9 OR ($5='mail_rcpt_unknown' AND consecutive_rejections>=2)) AND status='running' THEN 'paused' ELSE status END
+    WHERE id=$1 AND in_flight=$2 AND lease_until=$3`, d.jobID, d.userID, d.lease, state, reason, d.channel.Name, d.outcome.Stage, d.outcome.Code, d.outcome.pause)
 	if err != nil {
 		return err
 	}
 	if n, err := result.RowsAffected(); err != nil || n == 0 {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE announcement_mail_recipients SET status=$3,attempts=attempts+1,
-  next_attempt=NOW()+CASE WHEN attempts=0 THEN INTERVAL '1 minute' ELSE INTERVAL '5 minutes' END
-  WHERE job_id=$1 AND user_id=$2`, d.jobID, d.userID, state)
+	_, err = tx.ExecContext(ctx, `UPDATE announcement_mail_recipients SET status=$3,attempts=attempts+1,channel_attempts=channel_attempts+($8::boolean)::int,
+  channel_name=$4,last_reason=$5,last_stage=$6,last_code=$7,
+  next_attempt=CASE WHEN $8 THEN next_attempt ELSE NOW()+CASE WHEN attempts=channel_attempts THEN INTERVAL '1 minute' ELSE INTERVAL '5 minutes' END END
+  WHERE job_id=$1 AND user_id=$2`, d.jobID, d.userID, state, d.channel.Name, reason, d.outcome.Stage, d.outcome.Code, d.outcome.cooldown > 0 || d.outcome.pause)
 	return err
 }
 
@@ -221,20 +238,29 @@ func (s *AnnouncementMailService) deliver(ctx context.Context, d *mailDelivery) 
 	if err != nil {
 		return "failed", "content"
 	}
-	err = s.email.SendEmail(ctx, email, preview.Subject, preview.HTML)
+	cfg, err := s.channelSMTP(ctx, d.channel)
+	if err != nil {
+		err = &smtpStepError{"config", err}
+	} else {
+		err = s.email.SendEmailWithConfig(cfg, email, preview.Subject, preview.HTML)
+	}
 	if err == nil {
 		return "sent", ""
 	}
-	// Do not store a provider's raw response, which can include user data.
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
-		if reply.Code >= 500 {
-			return "failed", "rejected"
-		}
-	} else if errors.Is(err, errSMTPDataClose) {
-		return "uncertain", "unconfirmed"
+	d.outcome = classifySMTP(err)
+	o := d.outcome
+	switch {
+	case o.uncertain:
+		return "uncertain", o.Reason
+	case o.cooldown > 0 || o.pause:
+		// SMTP rejected the channel before acceptance. Keep this recipient
+		// first in line and respect the original job and coupon pacing.
+		return "pending", o.Reason
+	case o.permanent:
+		return "failed", o.Reason
+	default:
+		return d.failure(o.Reason)
 	}
-	return d.failure("smtp")
 }
 
 func (d *mailDelivery) failure(reason string) (string, string) {

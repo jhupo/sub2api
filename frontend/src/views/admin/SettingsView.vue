@@ -8499,6 +8499,12 @@
             </div>
           </div>
 
+          <MailChannelsPanel
+            v-if="activeTab === 'email'"
+            ref="mailChannelsPanel"
+            :persistent-key="form.totp_encryption_key_configured"
+          />
+
           <!-- Send Test Email -->
           <div class="card">
             <div
@@ -8852,6 +8858,7 @@ import Select from "@/components/common/Select.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
+import MailChannelsPanel from "@/components/admin/announcements/MailChannelsPanel.vue";
 import RechargeCouponPolicyPanel from "@/components/admin/user/RechargeCouponPolicyPanel.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
@@ -8998,6 +9005,7 @@ const upstreamStateCountryDraft = ref("");
 const upstreamStateInitialSignature = ref("");
 const accessBlockInitialEnabled = ref(true);
 const accessBlockSettingsLoaded = ref(false);
+const mailChannelsPanel = ref<InstanceType<typeof MailChannelsPanel>>();
 const testingSmtp = ref(false);
 const sendingTestEmail = ref(false);
 const smtpPasswordManuallyEdited = ref(false);
@@ -11641,6 +11649,7 @@ async function saveSettings() {
     const updated = await settingsStepUp.run(() =>
       adminAPI.settings.updateSettings(payload),
     );
+    void mailChannelsPanel.value?.reload();
     const upstreamStateChanged = upstreamStateSettings.value && (
       upstreamStateSignature(upstreamStateSettings.value) !== upstreamStateInitialSignature.value ||
       upstreamStateAPIKeyDraft.value.trim() !== "" ||

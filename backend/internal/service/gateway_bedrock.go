@@ -207,6 +207,10 @@ func (s *GatewayService) executeBedrockUpstream(
 			})
 		}
 
+		if failure := s.checkBalanceBeforeRetry(ctx, c, account, resp, modelID); failure != nil {
+			return nil, failure
+		}
+
 		if resp.StatusCode >= 400 && resp.StatusCode != 400 && s.shouldRetryUpstreamError(account, resp.StatusCode) {
 			if attempt < maxRetryAttempts {
 				elapsed := time.Since(retryStart)

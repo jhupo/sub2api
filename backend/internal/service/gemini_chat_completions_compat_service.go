@@ -267,6 +267,9 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAI(
 
 	if resp.StatusCode >= 400 {
 		respBody := s.readUpstreamErrorBody(resp)
+		if failure := s.rateLimitService.balanceFailover(ctx, c, account, resp, respBody, upstreamModel); failure != nil {
+			return nil, failure
+		}
 		policy := ErrorPolicyNone
 		if s.rateLimitService != nil {
 			policy = s.rateLimitService.CheckErrorPolicy(ctx, account, resp.StatusCode, respBody, upstreamModel)

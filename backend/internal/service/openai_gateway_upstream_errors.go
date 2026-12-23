@@ -306,7 +306,7 @@ func (s *OpenAIGatewayService) shouldFailoverOpenAIUpstreamResponse(statusCode i
 	if isOpenAIContextWindowError(upstreamMsg, upstreamBody) {
 		return false
 	}
-	if isOpenAIUpstreamBalanceError(statusCode, upstreamBody) {
+	if isUpstreamBalanceError(statusCode, upstreamBody) {
 		return true
 	}
 	if len(accounts) > 0 && accounts[0].IsOpenAIOAuthRetryableStatus(statusCode) {
@@ -352,7 +352,7 @@ func newOpenAIUpstreamFailoverError(
 		RequestScopedTransient: requestScopedCapacity,
 	}
 	switch {
-	case isOpenAIUpstreamBalanceError(statusCode, responseBody):
+	case isUpstreamBalanceError(statusCode, responseBody):
 		failoverErr.RetryableOnSameAccount = false
 		failoverErr.RequestScopedTransient = false
 		failoverErr.Stage = GatewayFailureStageAccountAuth

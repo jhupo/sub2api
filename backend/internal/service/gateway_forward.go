@@ -396,6 +396,10 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 			})
 		}
 
+		if failure := s.checkBalanceBeforeRetry(ctx, c, account, resp, reqModel); failure != nil {
+			return nil, failure
+		}
+
 		// 优先检测thinking block签名错误（400）并重试一次
 		if resp.StatusCode == 400 {
 			respBody, readErr := s.readUpstreamErrorBody(resp)

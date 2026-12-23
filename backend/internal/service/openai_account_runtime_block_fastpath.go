@@ -111,7 +111,7 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	}
 	stateCtx, cancel := openAIAccountStateContext(ctx)
 	defer cancel()
-	if account != nil && account.Platform == PlatformOpenAI && isOpenAIUpstreamBalanceError(statusCode, responseBody) {
+	if balanceProbeSupported(account) && isUpstreamBalanceError(statusCode, responseBody) {
 		if s != nil && s.rateLimitService != nil {
 			s.rateLimitService.pauseForBalance(stateCtx, account, firstRequestedModel(canonicalModel))
 		} else {

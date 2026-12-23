@@ -2,7 +2,9 @@
   <BaseDialog show width="wide" :title="label('jobs')" @close="emit('close')">
     <div class="space-y-4 text-sm text-gray-700 dark:text-gray-200">
       <div class="flex items-center justify-between gap-2">
-        <p class="input-hint">{{ label('details') }}</p>
+        <p class="input-hint">{{ label('details') }}
+          <a href="/admin/settings#email" target="_blank" rel="noopener" class="ml-1 text-primary-600 underline">{{ label('channels') }} ↗</a>
+        </p>
         <button class="btn btn-secondary" :aria-label="t('common.refresh')" :disabled="loading" @click="load(page)">
           <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
         </button>
@@ -19,7 +21,7 @@
               · {{ job.interval_seconds ? describePace(job, t) : label('speed', { n: job.per_minute }) }}
             </p>
           </div>
-          <span class="badge" :class="badge(job)">{{ label(job.status) }}</span>
+          <span class="badge" :class="badge(job)">{{ label(jobStatus(job)) }}</span>
         </div>
         <div class="flex items-center gap-3">
           <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
@@ -29,7 +31,7 @@
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-3 text-xs">
-            <span class="text-emerald-600 dark:text-emerald-400">{{ label('sent') }} {{ job.sent }}</span>
+            <button type="button" class="text-emerald-600 enabled:underline enabled:underline-offset-4 dark:text-emerald-400" :disabled="!job.sent" @click="inspect(job, 'sent', 1)">{{ label('sent') }} {{ job.sent }}</button>
             <button v-for="state in states" :key="state" type="button" :disabled="!numberOf(job, state)"
               class="disabled:text-gray-400 enabled:underline enabled:underline-offset-4"
               :class="state === 'failed' ? 'text-red-500' : 'text-primary-600 dark:text-primary-400'"
@@ -43,6 +45,7 @@
           </div>
         </div>
         <p v-if="job.status === 'running' && !job.in_flight" class="input-hint">
+          <span v-if="waiting(job)" class="block text-amber-600">{{ label('waitingHint') }}</span>
           {{ label('nextSend') }} {{ formatDateTime(job.next_send_at) }}
         </p>
         <section v-if="detail?.id === job.id" class="rounded-lg bg-gray-50 p-3 dark:bg-dark-900">
@@ -54,6 +57,9 @@
             <span>#{{ user.user_id }}</span>
             <span class="min-w-0 flex-1 break-all">{{ user.email || label('changedAddress') }}</span>
             <span>{{ user.status === 'sending' ? label('running') : label('attempts', { n: user.attempts }) }}</span>
+            <p v-if="user.channel || user.reason" class="w-full break-words leading-5" :class="user.reason ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500'">
+              {{ diagnose(user.channel, user.stage, user.code, user.reason) }}
+            </p>
           </div>
           <div v-if="detail.pages > 1" class="mt-2 flex items-center justify-end gap-3">
             <button :disabled="detail.page <= 1" class="btn btn-secondary btn-sm" @click="inspect(job, detail.state, detail.page - 1)">{{ label('back') }}</button>
@@ -75,7 +81,9 @@
           </div>
         </form>
         <p v-if="job.uncertain" class="input-hint">{{ label('unconfirmed') }}</p>
-        <p v-if="job.last_error && job.last_error !== 'unconfirmed' && (job.failed || job.status === 'running' || job.last_error === 'inactive')" class="input-hint">{{ label(job.last_error) }}</p>
+        <p v-if="job.last_error && job.last_error !== 'unconfirmed' && (job.failed || job.status === 'running' || job.status === 'paused' || job.last_error === 'inactive')" class="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          {{ diagnose(job.last_channel, job.last_stage, job.last_code, job.last_error) }}
+        </p>
       </article>
     </div>
     <template #footer>
@@ -112,8 +120,12 @@ const jobs = ref<MailJob[]>([])
 const busy = ref(false)
 const loading = ref(false)
 const done = (j: MailJob) => j.sent + j.failed + j.skipped + j.uncertain
+const waiting = (j: MailJob) => j.status === 'running' && !!j.channel_wait_until && Date.parse(j.channel_wait_until) > Date.now()
+const jobStatus = (j: MailJob) => waiting(j) ? 'waitingChannel' : j.status === 'completed' && j.failed ? (j.sent ? 'partialFailure' : 'deliveryFailed') : j.status
+const diagnose = (channel?: string, stage?: string, code?: number, reason?: string) =>
+  [channel, stage && label('stage_' + stage), code && 'SMTP ' + code, reason && label(reason)].filter(Boolean).join(' · ')
 function badge(j: MailJob) {
-  if (j.failed || j.uncertain || j.status === 'paused') return 'badge-warning'
+  if (waiting(j) || j.failed || j.uncertain || j.status === 'paused') return 'badge-warning'
   return j.status === 'completed' ? 'badge-success' : 'badge-gray'
 }
 function actions(j: MailJob): MailAction[] {
@@ -147,7 +159,7 @@ async function load(number: number) {
   }
 }
 const states = ['failed', 'pending', 'skipped', 'uncertain'] as const
-type RecipientState = typeof states[number]
+type RecipientState = typeof states[number] | 'sent'
 const numberOf = (j: MailJob, state: RecipientState) => state === 'pending' ? j.total - done(j) : j[state]
 const detail = ref<BasePaginationResponse<MailRecipient> & { id: number; state: RecipientState }>()
 const editing = ref<{ id: number; action: MailAction } | null>(null)
@@ -182,7 +194,7 @@ async function execute(job: MailJob, action: MailAction, pacing?: MailPacing) {
   busy.value = true
   try {
     await announcementMail.control(job.id, action, pacing)
-    app.showSuccess(t('common.success'))
+    app.showSuccess(label(action === 'pause' || action === 'cancel' ? 'jobUpdated' : 'jobQueued'))
     editing.value = null
     detailSequence++
     detail.value = undefined

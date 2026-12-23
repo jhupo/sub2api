@@ -336,10 +336,18 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 		return nil
 	}
 
+	return s.testProviderConnection(c, account, modelID, prompt, mode, testOpts)
+}
+
+func (s *AccountTestService) testProviderConnection(c *gin.Context, account *Account, modelID, prompt, mode string, testOpts AccountTestOptions) error {
 	// Route to platform-specific test method
 	if account.IsCNProvider() {
 		switch account.GetAPIProtocol() {
 		case APIProtocolAdaptive:
+			// One text request per recovery interval, even for multi-protocol accounts.
+			if c.GetBool(balanceProbeKey) {
+				return s.testCNProviderChatCompletionsConnection(c, account, modelID, prompt)
+			}
 			return s.testCNProviderAdaptiveConnection(c, account, modelID, prompt)
 		case APIProtocolResponses:
 			return s.testOpenAIAccountConnection(c, account, modelID, prompt, normalizeAccountTestMode(mode))
@@ -374,7 +382,9 @@ func (s *AccountTestService) testCNProviderChatCompletionsConnection(c *gin.Cont
 	if testModelID == "" {
 		testModelID = openai.DefaultTestModel
 	}
-	testModelID = account.GetMappedModel(testModelID)
+	if !c.GetBool(balanceProbeKey) || modelID == "" {
+		testModelID = account.GetMappedModel(testModelID)
+	}
 
 	authToken := strings.TrimSpace(account.GetOpenAIProtocolAPIKey())
 	if authToken == "" {
@@ -402,7 +412,9 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 
 	// API Key 账号测试连接时也需要应用通配符模型映射。
 	if account.Type == "apikey" {
-		testModelID = account.GetMappedModel(testModelID)
+		if !c.GetBool(balanceProbeKey) || modelID == "" {
+			testModelID = account.GetMappedModel(testModelID)
+		}
 	}
 
 	// Bedrock accounts use a separate test path
@@ -496,6 +508,9 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, APIProtocolAnthropic)
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -568,6 +583,9 @@ func (s *AccountTestService) testClaudeVertexServiceAccountConnection(c *gin.Con
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, APIProtocolAnthropic)
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -654,6 +672,9 @@ func (s *AccountTestService) testBedrockAccountConnection(c *gin.Context, ctx co
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, APIProtocolAnthropic)
+	}
 
 	body, _ := io.ReadAll(resp.Body)
 
@@ -704,7 +725,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	if !c.GetBool(balanceProbeKey) || modelID == "" {
 		testModelID = account.GetMappedModel(testModelID)
 	}
-	if c.GetBool(balanceProbeKey) && isOpenAIImageModel(testModelID) {
+	if c.GetBool(balanceProbeKey) && !balanceTextModel(testModelID) {
 		return fmt.Errorf("balance test requires a text model")
 	}
 	if mode == AccountTestModeCompact {
@@ -764,7 +785,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 		if err != nil {
 			return s.sendErrorAndEnd(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
-		if !openai_compat.ShouldUseResponsesAPI(account.Extra) {
+		if !(account.IsCNProvider() && account.GetAPIProtocol() == APIProtocolResponses && c.GetBool(balanceProbeKey)) && !openai_compat.ShouldUseResponsesAPI(account.Extra) {
 			return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = buildOpenAIResponsesURLForPlatform(credentialAccount.Platform, normalizedBaseURL)
@@ -1164,6 +1185,9 @@ func (s *AccountTestService) testGrokResponsesConnection(c *gin.Context, ctx con
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Grok Responses API request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, APIProtocolResponses)
+	}
 
 	s.observeGrokTestResponse(withGrokTeamRateLimitModel(ctx, testModelID), account, resp)
 
@@ -2287,8 +2311,13 @@ func (s *AccountTestService) testGeminiAccountConnection(c *gin.Context, account
 
 	// Account tests use the same client-name to upstream-name mapping as live
 	// forwarding for every Gemini credential type.
-	testModelID = account.GetMappedModel(testModelID)
+	if !c.GetBool(balanceProbeKey) || modelID == "" {
+		testModelID = account.GetMappedModel(testModelID)
+	}
 
+	if c.GetBool(balanceProbeKey) && !balanceTextModel(testModelID) {
+		return fmt.Errorf("balance test requires a text model")
+	}
 	// Set SSE headers
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", streamingCacheControlValue)
@@ -2332,6 +2361,9 @@ func (s *AccountTestService) testGeminiAccountConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, PlatformGemini)
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -2381,6 +2413,9 @@ func (s *AccountTestService) testAntigravityAccountConnection(c *gin.Context, ac
 		return s.sendErrorAndEnd(c, err.Error())
 	}
 
+	if c.GetBool(balanceProbeKey) && strings.TrimSpace(result.Text) == "" {
+		return fmt.Errorf("empty balance probe")
+	}
 	// 发送响应内容
 	if result.Text != "" {
 		s.sendEvent(c, TestEvent{Type: "content", Text: result.Text})

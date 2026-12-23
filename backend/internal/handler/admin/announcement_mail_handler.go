@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"net/http"
 	"strconv"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -134,5 +135,53 @@ func (h *AnnouncementHandler) UpdateCouponPolicy(c *gin.Context) {
 	err := h.mail.SaveCouponPolicy(c.Request.Context(), req, actor.UserID)
 	if !response.ErrorFrom(c, err) {
 		response.Success(c, req)
+	}
+}
+
+func (h *AnnouncementHandler) MailChannels(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	items, err := h.mail.Channels(c.Request.Context())
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, items)
+	}
+}
+
+func (h *AnnouncementHandler) SaveMailChannel(c *gin.Context) {
+	var req struct {
+		service.MailChannelConfig
+		Password string `json:"password"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
+	if c.ShouldBindJSON(&req) != nil {
+		response.BadRequest(c, "Invalid SMTP channel")
+		return
+	}
+	id, err := h.mail.SaveChannel(c.Request.Context(), req.MailChannelConfig, req.Password)
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, gin.H{"id": id})
+	}
+}
+
+func (h *AnnouncementHandler) DeleteMailChannel(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	revision, revErr := strconv.ParseInt(c.Query("revision"), 10, 64)
+	if err != nil || revErr != nil || id <= 1 || revision <= 0 {
+		response.BadRequest(c, "Invalid SMTP channel")
+		return
+	}
+	if !response.ErrorFrom(c, h.mail.DeleteChannel(c.Request.Context(), id, revision)) {
+		response.Success(c, gin.H{"id": id})
+	}
+}
+
+func (h *AnnouncementHandler) TestMailChannel(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid SMTP channel")
+		return
+	}
+	result, err := h.mail.TestChannel(c.Request.Context(), id)
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, result)
 	}
 }

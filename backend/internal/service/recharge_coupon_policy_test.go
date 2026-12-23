@@ -39,7 +39,7 @@ func TestRechargeCouponAutomationAndRecovery(t *testing.T) {
  INSERT INTO usage_logs VALUES(5,NOW());
  UPDATE users SET role='admin' WHERE id=6;
  UPDATE users SET status='disabled' WHERE id=7;`)
-	for _, file := range []string{"252_announcement_mail", "253_announcement_mail_pacing", "254_recharge_coupon_automation", "255_coupon_mail_pacing"} {
+	for _, file := range []string{"252_announcement_mail", "253_announcement_mail_pacing", "254_recharge_coupon_automation", "255_coupon_mail_pacing", "259_bulk_smtp_channels"} {
 		raw, err := os.ReadFile("../../migrations/" + file + ".sql")
 		require.NoError(t, err)
 		exec(strings.ReplaceAll(string(raw), "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE"))

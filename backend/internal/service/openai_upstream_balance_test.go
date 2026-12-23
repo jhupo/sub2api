@@ -101,10 +101,10 @@ func TestOpenAIUpstreamBalanceSpecificity(t *testing.T) {
 		`{"error":{"type":"billing_error","message":"unknown error: insufficient balance"}}`,
 		`{"error":{"code":"insufficient_quota"}}`, `<html>insufficient balance</html>`,
 	} {
-		require.False(t, isOpenAIUpstreamBalanceError(403, []byte(body)))
+		require.False(t, isUpstreamBalanceError(403, []byte(body)))
 	}
 	event := []byte(`{"type":"response.failed","response":{"error":{"type":"billing_error","message":"insufficient balance"}}}`)
 	require.True(t, openAIStreamFailedEventShouldFailover(event, "insufficient balance"))
 	require.True(t, openAIStreamErrorEventShouldFailover(event, "insufficient balance"))
-	require.False(t, isOpenAIUpstreamBalanceError(500, event))
+	require.False(t, isUpstreamBalanceError(500, event))
 }

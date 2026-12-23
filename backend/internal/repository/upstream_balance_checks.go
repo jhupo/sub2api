@@ -12,7 +12,7 @@ import (
 func (r *accountRepository) PauseForUpstreamBalance(ctx context.Context, id int64, model string) error {
 	result, err := r.sql.ExecContext(ctx, `UPDATE accounts SET status='error',error_message=$2,
  balance_probe_at=NOW()+INTERVAL '1 minute',balance_probe_model=$3,updated_at=NOW()
- WHERE id=$1 AND platform='openai' AND deleted_at IS NULL AND status='active' AND schedulable`, id, service.UpstreamBalancePauseReason, model)
+ WHERE id=$1 AND deleted_at IS NULL AND status='active' AND schedulable`, id, service.UpstreamBalancePauseReason, model)
 	if err != nil {
 		return err
 	}
@@ -25,7 +25,7 @@ func (r *accountRepository) PauseForUpstreamBalance(ctx context.Context, id int6
 
 func (r *accountRepository) ClaimUpstreamBalanceChecks(ctx context.Context, limit int) ([]service.UpstreamBalanceCheck, error) {
 	rows, err := r.sql.QueryContext(ctx, `WITH due AS (
- SELECT id FROM accounts WHERE platform='openai' AND deleted_at IS NULL AND schedulable
+ SELECT id FROM accounts WHERE deleted_at IS NULL AND schedulable
  AND status='error' AND error_message=$1 AND balance_probe_at<=NOW()
  ORDER BY balance_probe_at,id LIMIT $2 FOR UPDATE SKIP LOCKED
  )
@@ -50,7 +50,7 @@ func (r *accountRepository) CompleteUpstreamBalanceCheck(ctx context.Context, c 
 	result, err := r.sql.ExecContext(ctx, `UPDATE accounts SET status='active',error_message='',
  balance_probe_at=NULL,balance_probe_model=NULL,updated_at=NOW()
  WHERE id=$1 AND balance_probe_at=$2 AND error_message=$3 AND status='error' AND schedulable
- AND deleted_at IS NULL AND platform='openai' AND balance_probe_at>NOW()`, c.AccountID, c.Lease, service.UpstreamBalancePauseReason)
+ AND deleted_at IS NULL AND balance_probe_at>NOW()`, c.AccountID, c.Lease, service.UpstreamBalancePauseReason)
 	if err != nil {
 		return false, err
 	}

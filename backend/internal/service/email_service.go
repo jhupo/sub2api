@@ -203,34 +203,34 @@ const smtpIOTimeout = 20 * time.Second
 func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body string) error {
 	message, err := buildSMTPMessage(config, to, subject, body)
 	if err != nil {
-		return err
+		return &smtpStepError{"message", err}
 	}
 
 	client, err := s.connectSMTP(config)
 	if err != nil {
-		return err
+		return &smtpStepError{"connect", err}
 	}
 	defer func() { _ = client.Close() }()
 
 	auth := smtp.PlainAuth("", config.Username, config.Password, config.Host)
 	if err = client.Auth(auth); err != nil {
-		return fmt.Errorf("smtp auth: %w", err)
+		return &smtpStepError{"auth", fmt.Errorf("smtp auth: %w", err)}
 	}
 	if err = client.Mail(message.envelopeFrom); err != nil {
-		return fmt.Errorf("smtp mail: %w", err)
+		return &smtpStepError{"mail", fmt.Errorf("smtp mail: %w", err)}
 	}
 	if err = client.Rcpt(message.envelopeTo); err != nil {
-		return fmt.Errorf("smtp rcpt: %w", err)
+		return &smtpStepError{"rcpt", fmt.Errorf("smtp rcpt: %w", err)}
 	}
 	w, err := client.Data()
 	if err != nil {
-		return fmt.Errorf("smtp data: %w", err)
+		return &smtpStepError{"data", fmt.Errorf("smtp data: %w", err)}
 	}
 	if _, err = w.Write(message.data); err != nil {
-		return fmt.Errorf("write msg: %w", err)
+		return &smtpStepError{"write", fmt.Errorf("write msg: %w", err)}
 	}
 	if err = w.Close(); err != nil {
-		return fmt.Errorf("%w: %w", errSMTPDataClose, err)
+		return &smtpStepError{"ack", fmt.Errorf("%w: %w", errSMTPDataClose, err)}
 	}
 	// Email is sent successfully after w.Close(), ignore Quit errors
 	// Some SMTP servers return non-standard responses on QUIT
@@ -482,13 +482,13 @@ func (s *EmailService) buildVerifyCodeEmailBody(code, siteName string) string {
 func (s *EmailService) TestSMTPConnectionWithConfig(config *SMTPConfig) error {
 	client, err := s.connectSMTP(config)
 	if err != nil {
-		return fmt.Errorf("smtp connection failed: %w", err)
+		return &smtpStepError{"connect", fmt.Errorf("smtp connection failed: %w", err)}
 	}
 	defer func() { _ = client.Close() }()
 
 	auth := smtp.PlainAuth("", config.Username, config.Password, config.Host)
 	if err := client.Auth(auth); err != nil {
-		return fmt.Errorf("smtp authentication failed: %w", err)
+		return &smtpStepError{"auth", fmt.Errorf("smtp authentication failed: %w", err)}
 	}
 
 	// 认证成功即视为连接可用；与发送路径一致，忽略 QUIT 的非标准响应。

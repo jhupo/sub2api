@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -95,5 +96,21 @@ func (s *AnnouncementMailService) Test(ctx context.Context, m AnnouncementMailCo
 	if err != nil {
 		return err
 	}
-	return s.email.SendEmail(ctx, to, "[TEST] "+preview.Subject, preview.HTML)
+	channels, err := s.Channels(ctx)
+	if err != nil {
+		return err
+	}
+	for _, ch := range channels {
+		if ch.Enabled && ch.Configured && (ch.CooldownUntil == nil || !ch.CooldownUntil.After(time.Now())) {
+			cfg, err := s.channelSMTP(ctx, ch)
+			if err != nil {
+				return err
+			}
+			if err = s.email.SendEmailWithConfig(cfg, to, "[TEST] "+preview.Subject, preview.HTML); err != nil {
+				return infraerrors.BadRequest("MAIL_TEST_FAILED", "SMTP test failed: "+classifySMTP(err).Reason)
+			}
+			return nil
+		}
+	}
+	return ErrEmailNotConfigured
 }

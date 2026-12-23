@@ -121,14 +121,8 @@ func (s *AnnouncementMailService) scanCoupons(ctx context.Context) error {
 	if !mail {
 		return nil
 	}
-	config, err := s.email.GetSMTPConfig(ctx)
-	if errors.Is(err, ErrEmailNotConfigured) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := parseSMTPAddress(config.From, "from"); err != nil {
+	ready, err := s.bulkReady(ctx)
+	if err != nil || !ready {
 		return err
 	}
 	site := s.settings.GetSiteName(ctx)

@@ -19,6 +19,10 @@ export interface MailPacing {
 }
 
 export interface MailRecipient {
+  channel?: string
+  reason?: string
+  stage?: string
+  code?: number
   user_id: number
   email: string
   status: string
@@ -63,6 +67,10 @@ export interface MailJob extends MailPacing {
   skipped: number
   uncertain: number
   last_error: string
+  last_channel?: string
+  last_code?: number
+  last_stage?: string
+  channel_wait_until?: string
   in_flight: boolean
 }
 

@@ -14,12 +14,13 @@ import (
 )
 
 type AnnouncementMailService struct {
-	db       *sql.DB
-	email    *EmailService
-	settings *SettingService
-	cancel   context.CancelFunc
-	done     chan struct{}
-	wake     chan struct{}
+	db        *sql.DB
+	encryptor SecretEncryptor
+	email     *EmailService
+	settings  *SettingService
+	cancel    context.CancelFunc
+	done      chan struct{}
+	wake      chan struct{}
 }
 
 type MailPacing struct {
@@ -79,13 +80,9 @@ func (s *AnnouncementMailService) prepared(ctx context.Context, req Announcement
 	if req.AnnouncementID < 0 || (req.UnreadOnly && req.AnnouncementID == 0) || len(req.UserIDs) > 1000 || (req.Audience == "selected") != (len(req.UserIDs) > 0) {
 		return snapshot, review, errMailAudience
 	}
-	config, err := s.email.GetSMTPConfig(ctx)
-	if err != nil && !errors.Is(err, ErrEmailNotConfigured) {
+	review.SMTPReady, err = s.bulkReady(ctx)
+	if err != nil {
 		return snapshot, review, err
-	}
-	if config != nil {
-		_, err = parseSMTPAddress(config.From, "from")
-		review.SMTPReady = err == nil && config.Port > 0 && config.Port <= 65535
 	}
 	return snapshot, review, nil
 }

@@ -220,7 +220,9 @@ func (s *AccountTestService) testCNProviderAnthropicConnection(c *gin.Context, a
 	if testModelID == "" {
 		testModelID = claude.DefaultTestModel
 	}
-	testModelID = account.GetMappedModel(testModelID)
+	if !c.GetBool(balanceProbeKey) || modelID == "" {
+		testModelID = account.GetMappedModel(testModelID)
+	}
 
 	authToken := strings.TrimSpace(account.GetOpenAIProtocolAPIKey())
 	if authToken == "" {
@@ -268,6 +270,9 @@ func (s *AccountTestService) testCNProviderAnthropicConnection(c *gin.Context, a
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Anthropic endpoint request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if c.GetBool(balanceProbeKey) {
+		return validateProviderProbe(resp, APIProtocolAnthropic)
+	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		errMsg := fmt.Sprintf("Anthropic endpoint returned %d: %s", resp.StatusCode, string(body))

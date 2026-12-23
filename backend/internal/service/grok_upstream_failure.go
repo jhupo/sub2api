@@ -389,6 +389,9 @@ func isGrokBillingQuotaText(low string) bool {
 // account is preferable before switching accounts. Free-usage and billing
 // exhaustion deliberately skip same-account retry and fail over immediately.
 func grokRetryableOnSameAccount(account *Account, statusCode int, responseBody []byte) bool {
+	if isUpstreamBalanceError(statusCode, responseBody) {
+		return false
+	}
 	if account == nil || !account.IsGrok() {
 		return false
 	}

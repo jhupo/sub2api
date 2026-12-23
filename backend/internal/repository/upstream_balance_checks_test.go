@@ -24,7 +24,7 @@ func TestUpstreamBalanceLease(t *testing.T) {
 	exec := func(q string) { t.Helper(); _, err := db.Exec(q); require.NoError(t, err) }
 	exec(`CREATE TEMP TABLE accounts(id bigint,platform text,status text,schedulable bool,error_message text,deleted_at timestamptz,updated_at timestamptz);
  CREATE TEMP TABLE scheduler_outbox(event_type text,account_id bigint,group_id bigint,payload jsonb,dedup_key text UNIQUE);
- INSERT INTO accounts(id,platform,status,schedulable) VALUES(1,'openai','active',true),(2,'openai','active',true);`)
+ INSERT INTO accounts(id,platform,status,schedulable) VALUES(1,'openai','active',true),(2,'gemini','active',true);`)
 	raw, err := os.ReadFile("../../migrations/256_upstream_balance_checks.sql")
 	require.NoError(t, err)
 	exec(string(raw))
@@ -61,6 +61,13 @@ func TestUpstreamBalanceLease(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	claim(0)
+	require.NoError(t, r.PauseForUpstreamBalance(ctx, 2, "gemini-2.5-flash"))
+	exec("UPDATE accounts SET balance_probe_at=NOW() WHERE id=2")
+	gemini := claim(1)[0]
+	require.Equal(t, "gemini-2.5-flash", gemini.Model)
+	ok, err = r.CompleteUpstreamBalanceCheck(ctx, gemini)
+	require.NoError(t, err)
+	require.True(t, ok)
 	var n int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM accounts WHERE status='active' AND schedulable").Scan(&n))
 	require.Equal(t, 2, n)
