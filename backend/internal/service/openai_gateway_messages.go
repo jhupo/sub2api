@@ -100,12 +100,20 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 			compatPromptCacheInjected = true
 		}
 	}
-	if promptCacheKey == "" && shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
+	compatReplayGuardEnabled := supportsOpenAICompatMessagesReplay(upstreamModel)
+	if promptCacheKey == "" && canDeriveOpenAIPromptCacheKey(ctx, account, originalModel, upstreamModel) &&
+		!openAIJSONToolChoiceSelectsExplicitImageGeneration(parseRawJSONView(anthropicReq.ToolChoice)) {
 		promptCacheKey = promptCacheKeyFromAnthropicMetadataSession(&anthropicReq)
-		if promptCacheKey == "" {
+		if promptCacheKey == "" && !compatReplayGuardEnabled {
+			// Stateless clients may land on different gateway instances. Key
+			// new models by their first turn without retaining a digest chain.
+			if hasOpenAIContentSessionUserAnchor(body) {
+				promptCacheKey = deriveAnthropicCompatPromptCacheKey(&anthropicReq, upstreamModel)
+			}
+		} else if promptCacheKey == "" {
 			promptCacheKey = deriveAnthropicCacheControlPromptCacheKey(&anthropicReq)
 		}
-		if promptCacheKey == "" {
+		if promptCacheKey == "" && compatReplayGuardEnabled {
 			anthropicDigestChain = buildOpenAICompatAnthropicDigestChain(anthropicDigestReq)
 			if reusedKey, matchedChain := s.findOpenAICompatAnthropicDigestPromptCacheKey(account, apiKeyID, anthropicDigestChain); reusedKey != "" {
 				promptCacheKey = reusedKey
@@ -115,9 +123,11 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 			}
 		}
 		compatPromptCacheInjected = promptCacheKey != ""
+		if compatPromptCacheInjected && !compatReplayGuardEnabled && account.IsOpenAIApiKey() {
+			promptCacheKey = isolateOpenAISessionID(apiKeyID, promptCacheKey)
+		}
 	}
 	compatReplayTrimmed := false
-	compatReplayGuardEnabled := shouldAutoInjectPromptCacheKeyForCompat(upstreamModel)
 	compatContinuationEnabled := openAICompatContinuationEnabled(account, upstreamModel)
 	previousResponseID := ""
 	if compatContinuationEnabled {
@@ -234,7 +244,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 			return nil, err
 		}
 		ensureCodexOAuthInstructionsField(reqBody)
-		if shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
+		if compatReplayGuardEnabled {
 			appendOpenAICompatClaudeCodeTodoGuardToRequestBody(reqBody)
 		}
 		if codexResult.NormalizedModel != "" {
@@ -245,7 +255,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 		}
 		s.codexAttemptIdentity(c, account).applyBody(reqBody)
 		delete(reqBody, "prompt_cache_key")
-		if shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
+		if supportsOpenAICompatMessagesReplay(upstreamModel) {
 			compatTurnState = s.getOpenAICompatSessionTurnState(ctx, c, account, promptCacheKey)
 		}
 		// OAuth codex transform forces stream=true upstream, so always use
@@ -441,7 +451,11 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 
 	// 7. Handle error response with failover
 	if resp.StatusCode >= 400 {
-		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
+		respBody, upstreamMsg, complete := s.readOpenAIUpstreamErrorWithCompleteness(resp)
+		if compatPromptCacheInjected && account.IsOpenAIApiKey() && complete &&
+			rejectsGeneratedPromptCacheKey(resp.StatusCode, respBody) {
+			return s.forwardAsAnthropicOnce(context.WithValue(ctx, skipGeneratedPromptCacheKey{}, true), c, account, body, "", defaultMappedModel)
+		}
 		if !agentIdentityTaskRecoveryWasTried(ctx) && s.isAgentIdentityAccount(ctx, account) && isAgentIdentityTaskInvalidHTTPResponse(resp.StatusCode, respBody) {
 			expectedTaskID := account.GetCredential("task_id")
 			if err := s.recoverAgentIdentityTask(ctx, account, expectedTaskID); err != nil {
@@ -485,7 +499,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropicOnce(
 		s.updateGrokUsageFromResponse(withGrokTeamRateLimitModel(ctx, upstreamModel), account, resp.Header, resp.StatusCode)
 	}
 
-	if account.UsesOpenAICodexProtocol() && promptCacheKey != "" {
+	if compatReplayGuardEnabled && account.UsesOpenAICodexProtocol() && promptCacheKey != "" {
 		if turnState := strings.TrimSpace(resp.Header.Get("x-codex-turn-state")); turnState != "" {
 			s.bindOpenAICompatSessionTurnState(ctx, c, account, promptCacheKey, turnState)
 		}

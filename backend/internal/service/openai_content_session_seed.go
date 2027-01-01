@@ -114,8 +114,6 @@ scanRoot:
 		_, _ = b.WriteString(instr)
 	}
 
-	firstUserCaptured := false
-
 	msgs := fields[messagesField]
 	if msgs.Exists() && msgs.IsArray() {
 		systemPrefixOpen := true
@@ -130,14 +128,11 @@ scanRoot:
 					}
 				}
 			case "user":
-				systemPrefixOpen = false
-				if !firstUserCaptured {
-					_, _ = b.WriteString("|first_user=")
-					if c := msg.Get("content"); c.Exists() {
-						_, _ = b.WriteString(normalizeCompatSeedJSON(json.RawMessage(c.Raw)))
-					}
-					firstUserCaptured = true
+				_, _ = b.WriteString("|first_user=")
+				if c := msg.Get("content"); c.Exists() {
+					_, _ = b.WriteString(normalizeCompatSeedJSON(json.RawMessage(c.Raw)))
 				}
+				return false
 			default:
 				systemPrefixOpen = false
 			}
@@ -157,20 +152,20 @@ scanRoot:
 						_, _ = b.WriteString(normalizeCompatSeedJSON(json.RawMessage(c.Raw)))
 					}
 				case "user":
-					if !firstUserCaptured {
-						_, _ = b.WriteString("|first_user=")
-						if c := item.Get("content"); c.Exists() {
-							_, _ = b.WriteString(normalizeCompatSeedJSON(json.RawMessage(c.Raw)))
-						}
-						firstUserCaptured = true
+					_, _ = b.WriteString("|first_user=")
+					if c := item.Get("content"); c.Exists() {
+						_, _ = b.WriteString(normalizeCompatSeedJSON(json.RawMessage(c.Raw)))
 					}
+					// Later developer reminders are turn-specific, not part
+					// of the conversation's stable prefix.
+					return false
 				}
-				if !firstUserCaptured && item.Get("type").String() == "input_text" {
+				if item.Get("type").String() == "input_text" {
 					_, _ = b.WriteString("|first_user=")
 					if text := item.Get("text").String(); text != "" {
 						_, _ = b.WriteString(text)
 					}
-					firstUserCaptured = true
+					return false
 				}
 				return true
 			})
@@ -199,7 +194,10 @@ func hasOpenAIContentSessionUserAnchor(body []byte) bool {
 		return false
 	}
 
-	if messages := gjson.GetBytes(body, "messages"); messages.Exists() && messages.IsArray() {
+	// Use a synchronous view so an anchor check never copies the entire
+	// messages/input array of a long-running conversation.
+	root := parseRawJSONView(body)
+	if messages := root.Get("messages"); messages.Exists() && messages.IsArray() {
 		anchored := false
 		messages.ForEach(func(_, message gjson.Result) bool {
 			if strings.TrimSpace(message.Get("role").String()) != "user" {
@@ -211,7 +209,7 @@ func hasOpenAIContentSessionUserAnchor(body []byte) bool {
 		return anchored
 	}
 
-	input := gjson.GetBytes(body, "input")
+	input := root.Get("input")
 	if !input.Exists() {
 		return false
 	}

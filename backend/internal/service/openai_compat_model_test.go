@@ -554,7 +554,7 @@ func TestForwardAsAnthropic_GPT6AstraPromptCacheIdentityStableAcrossAppendedTurn
 	}
 }
 
-func TestForwardAsAnthropic_DoesNotAutoDerivePromptCacheKeyForNonCodexModel(t *testing.T) {
+func TestForwardAsAnthropic_AutoDerivesPromptCacheKeyWithoutEnablingReplay(t *testing.T) {
 	t.Parallel()
 	gin.SetMode(gin.TestMode)
 
@@ -595,8 +595,9 @@ func TestForwardAsAnthropic_DoesNotAutoDerivePromptCacheKeyForNonCodexModel(t *t
 	result, err := svc.ForwardAsAnthropic(context.Background(), c, account, body, "", "gpt-4o")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())
-	require.Empty(t, upstream.lastReq.Header.Get("session_id"))
+	require.NotEmpty(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").String())
+	require.NotEmpty(t, upstream.lastReq.Header.Get("session_id"))
+	require.NotContains(t, string(upstream.lastBody), openAICompatClaudeCodeTodoGuardMarker)
 }
 
 func TestForwardAsAnthropic_TrimsFullReplayOnlyForCodexCompatModels(t *testing.T) {
@@ -1460,8 +1461,12 @@ func TestForwardAsAnthropic_StoresStreamingResponseIDWithoutUsage(t *testing.T) 
 }
 
 func openAICompatSSECompletedResponse(responseID, model string) *http.Response {
+	return openAICompatSSECompletedResponseWithUsage(responseID, model, `{"input_tokens":5,"output_tokens":2,"total_tokens":7}`)
+}
+
+func openAICompatSSECompletedResponseWithUsage(responseID, model, usage string) *http.Response {
 	body := strings.Join([]string{
-		`data: {"type":"response.completed","response":{"id":"` + responseID + `","object":"response","model":"` + model + `","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}}`,
+		`data: {"type":"response.completed","response":{"id":"` + responseID + `","object":"response","model":"` + model + `","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}],"usage":` + usage + `}}`,
 		"",
 		"data: [DONE]",
 		"",

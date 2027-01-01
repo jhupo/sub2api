@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 // Forward forwards request to OpenAI API
@@ -374,6 +375,19 @@ func (s *OpenAIGatewayService) forwardOnce(ctx context.Context, c *gin.Context, 
 	reqModel = billingModel
 	if upstreamModel != requestedModel {
 		markPatchSet("model", upstreamModel)
+	}
+	generatedCacheKey := false
+	if promptCacheKey == "" && !isCompactRequest && !compatMessagesBridge &&
+		canDeriveOpenAIPromptCacheKey(ctx, account, requestedModel, upstreamModel) &&
+		!openAIJSONToolChoiceSelectsExplicitImageGeneration(requestRoot.Get("tool_choice")) {
+		if key := deriveResponsesPromptCacheKey(c, body, upstreamModel); key != "" {
+			// Codex applies its credential namespace below. Scope generated
+			// keys here as well for API keys and credentials without a namespace.
+			promptCacheKey = isolateOpenAISessionID(apiKeyID, key)
+			clientPromptCacheKey = promptCacheKey
+			generatedCacheKey = true
+			markPatchSet("prompt_cache_key", promptCacheKey)
+		}
 	}
 	if upstreamModel != billingModel {
 		if isCompactRequest {
@@ -997,6 +1011,9 @@ func (s *OpenAIGatewayService) forwardOnce(ctx context.Context, c *gin.Context, 
 		if err != nil {
 			return nil, err
 		}
+		if generatedCacheKey && account.IsOpenAIApiKey() && upstreamReq.Header.Get("session_id") == "" {
+			upstreamReq.Header.Set("session_id", generateSessionUUID(promptCacheKey))
+		}
 		resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		if err != nil {
 			if resp != nil && resp.Body != nil {
@@ -1017,6 +1034,19 @@ func (s *OpenAIGatewayService) forwardOnce(ctx context.Context, c *gin.Context, 
 			upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(respBody))
 			upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
 			upstreamCode := extractUpstreamErrorCode(respBody)
+			if generatedCacheKey && account.IsOpenAIApiKey() && rejectsGeneratedPromptCacheKey(resp.StatusCode, respBody) {
+				retryBody, retryErr := sjson.DeleteBytes(body, "prompt_cache_key")
+				if retryErr != nil {
+					return nil, fmt.Errorf("remove generated prompt_cache_key: %w", retryErr)
+				}
+				if rejectedFieldRetryState.Allow(retryBody) {
+					generatedCacheKey, promptCacheKey = false, ""
+					body = retryBody
+					requestView = newOpenAIRequestView(body)
+					reqBody = nil
+					continue
+				}
+			}
 			if !responsesLiteParallelToolCallsRetryTried &&
 				resp.StatusCode == http.StatusBadRequest &&
 				isOpenAIResponsesLiteParallelToolCallsError(respBody) {

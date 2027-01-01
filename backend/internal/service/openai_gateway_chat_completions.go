@@ -181,10 +181,15 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 
 	promptCacheKey = strings.TrimSpace(promptCacheKey)
 	compatPromptCacheInjected := false
-	if promptCacheKey == "" && !isResponsesShape && (account.UsesOpenAICodexProtocol() || account.IsOpenAIApiKey()) && shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
-		promptCacheKey = deriveCompatPromptCacheKey(&chatReq, upstreamModel)
+	if promptCacheKey == "" && canDeriveOpenAIPromptCacheKey(ctx, account, originalModel, upstreamModel) &&
+		!openAIJSONToolChoiceSelectsExplicitImageGeneration(parseRawJSONView(chatReq.ToolChoice)) {
+		if isResponsesShape {
+			promptCacheKey = deriveResponsesPromptCacheKey(c, body, upstreamModel)
+		} else {
+			promptCacheKey = deriveCompatPromptCacheKey(&chatReq, upstreamModel)
+		}
 		compatPromptCacheInjected = promptCacheKey != ""
-		if compatPromptCacheInjected && account.IsOpenAIApiKey() {
+		if compatPromptCacheInjected && (account.IsOpenAIApiKey() || codexAccountIdentityNamespace(account) == "") {
 			promptCacheKey = isolateOpenAISessionID(getAPIKeyIDFromContext(c), promptCacheKey)
 			compatPromptCacheTenantIsolated = true
 		}
@@ -413,6 +418,10 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	// 7. Handle error response with failover
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg, completeErrorBody := s.readOpenAIUpstreamErrorWithCompleteness(resp)
+		if compatPromptCacheInjected && account.IsOpenAIApiKey() && completeErrorBody &&
+			rejectsGeneratedPromptCacheKey(resp.StatusCode, respBody) {
+			return s.forwardAsChatCompletions(context.WithValue(ctx, skipGeneratedPromptCacheKey{}, true), c, account, body, "", defaultMappedModel, false)
+		}
 		if replayStats != nil && replayStats.Injected > 0 &&
 			resp.StatusCode == http.StatusBadRequest &&
 			isOpenAIInvalidEncryptedContentError(respBody, upstreamMsg) {

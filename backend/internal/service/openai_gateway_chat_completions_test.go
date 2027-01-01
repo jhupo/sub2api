@@ -833,7 +833,7 @@ func TestForwardAsChatCompletions_APIKeyAutoDerivesStableIsolatedPromptCacheKey(
 	require.NotEqual(t, upstream.requests[1].Header.Get("session_id"), upstream.requests[2].Header.Get("session_id"))
 }
 
-func TestForwardAsChatCompletions_ResponsesShapeDoesNotAutoDerivePromptCacheKey(t *testing.T) {
+func TestForwardAsChatCompletions_ResponsesShapeSeparatesUnrelatedInputs(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	response := func() *http.Response {
@@ -867,10 +867,13 @@ func TestForwardAsChatCompletions_ResponsesShapeDoesNotAutoDerivePromptCacheKey(
 	forward(secondBody, "")
 	forward(secondBody, "explicit-responses-key")
 
-	require.False(t, gjson.GetBytes(upstream.bodies[0], "prompt_cache_key").Exists())
-	require.Empty(t, upstream.requests[0].Header.Get("session_id"))
-	require.False(t, gjson.GetBytes(upstream.bodies[1], "prompt_cache_key").Exists())
-	require.Empty(t, upstream.requests[1].Header.Get("session_id"))
+	first := gjson.GetBytes(upstream.bodies[0], "prompt_cache_key").String()
+	second := gjson.GetBytes(upstream.bodies[1], "prompt_cache_key").String()
+	require.NotEmpty(t, first)
+	require.NotEmpty(t, second)
+	require.NotEqual(t, first, second)
+	require.Equal(t, generateSessionUUID(first), upstream.requests[0].Header.Get("session_id"))
+	require.Equal(t, generateSessionUUID(second), upstream.requests[1].Header.Get("session_id"))
 	require.Equal(t, "explicit-responses-key", gjson.GetBytes(upstream.bodies[2], "prompt_cache_key").String())
 	require.Equal(t, generateSessionUUID(isolateOpenAISessionID(99, "explicit-responses-key")), upstream.requests[2].Header.Get("session_id"))
 }
